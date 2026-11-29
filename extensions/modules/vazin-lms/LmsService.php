@@ -123,6 +123,15 @@ final class LmsService
     }
 
     /**
+     * @return array<string,mixed>|null
+     */
+    public function findCourseBySlug(string $slug): ?array
+    {
+        $this->ensureSchema();
+        return $this->db->findOneBy('courses', ['slug' => strtolower(trim($slug)), 'status' => 'published']);
+    }
+
+    /**
      * @return list<array<string,mixed>>
      */
     public function listLessons(int $courseId): array

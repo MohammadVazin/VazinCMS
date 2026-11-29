@@ -22,3 +22,39 @@
 .content-body .cms-gallery img{display:block;max-width:100%;width:100%;height:auto}
 .content-body .cms-gallery figcaption{line-height:1.7;padding-block:8px}
 @media(max-width:680px){.content-body .cms-gallery{grid-template-columns:minmax(0,1fr)}}
+
+/* VazinCMS Generation 12 Rich Visual Blocks, Taxonomies, TOC & Widgets */
+.cms-hero{background:linear-gradient(135deg,rgba(36,87,197,.08),rgba(36,87,197,.02));border:1px solid rgba(36,87,197,.18);border-radius:20px;padding:clamp(24px,4vw,44px);margin-block:24px;text-align:center}
+.cms-hero-badge{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(36,87,197,.12);color:var(--vz-primary,#2457c5);font-weight:700;font-size:.85rem;margin-bottom:10px}
+.cms-hero h2{font-size:clamp(1.5rem,3vw,2.2rem);margin:0 0 12px}
+.cms-hero-cta,.cms-cta-btn,.cms-button a{display:inline-block;padding:10px 22px;border-radius:12px;background:var(--vz-primary,#2457c5);color:#fff!important;text-decoration:none;font-weight:700;margin-top:12px}
+.cms-features,.cms-pricing,.cms-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-block:24px}
+.cms-feature-card,.cms-pricing-card,.cms-stat{background:var(--surface,#fff);border:1px solid var(--border,#dce3ee);border-radius:16px;padding:20px}
+.cms-pricing-card.is-featured{border:2px solid var(--vz-primary,#2457c5);box-shadow:0 10px 28px rgba(36,87,197,.12)}
+.cms-price{font-size:1.5rem;font-weight:800;color:var(--vz-primary,#2457c5);margin-block:8px 14px}
+.cms-stat{text-align:center}
+.cms-stat strong{display:block;font-size:1.75rem;color:var(--vz-primary,#2457c5)}
+.cms-callout{border-inline-start:4px solid var(--vz-primary,#2457c5);background:rgba(36,87,197,.06);border-radius:12px;padding:16px 20px;margin-block:20px}
+.cms-callout--warning{border-inline-start-color:#d97706;background:rgba(217,119,6,.08)}
+.cms-callout--success{border-inline-start-color:#059669;background:rgba(5,150,105,.08)}
+.cms-callout--danger{border-inline-start-color:#dc2626;background:rgba(220,38,38,.08)}
+.cms-quote,.cms-testimonial{border-inline-start:4px solid var(--vz-primary,#2457c5);padding:14px 20px;margin-block:22px;background:var(--surface,#fff);border-radius:12px;font-style:normal}
+.cms-toc{background:rgba(36,87,197,.04);border:1px solid var(--border,#dce3ee);border-radius:14px;padding:16px 20px;margin-block:20px}
+.cms-toc ul{margin:8px 0 0;padding-inline-start:20px;line-height:1.9}
+.cms-table-wrap{overflow-x:auto;margin-block:20px}
+.cms-data-table{width:100%;border-collapse:collapse;border:1px solid var(--border,#dce3ee);border-radius:12px;overflow:hidden}
+.cms-data-table th,.cms-data-table td{padding:10px 14px;border-bottom:1px solid var(--border,#dce3ee);text-align:start}
+.cms-data-table th{background:rgba(36,87,197,.07);font-weight:700}
+.cms-faq-item,.cms-tab-panel{border:1px solid var(--border,#dce3ee);border-radius:12px;padding:12px 16px;margin-bottom:10px;background:var(--surface,#fff)}
+.cms-faq-item summary,.cms-tab-panel summary{cursor:pointer;font-weight:700}
+.cms-embed-ratio{position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px}
+.cms-embed-ratio iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cms-video-embed video{max-width:100%;border-radius:14px}
+.cms-divider{border:0;border-top:1px solid var(--border,#dce3ee);margin-block:28px}
+.cms-cta-banner{background:linear-gradient(135deg,#1e3a8a,#2457c5);color:#fff;border-radius:18px;padding:28px;margin-block:26px;text-align:center}
+.cms-cta-banner .cms-cta-btn{background:#fff;color:#1e3a8a!important}
+.vz-tag-cloud{display:flex;flex-wrap:wrap;gap:8px;margin-block:14px}
+.vz-tag-chip{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(36,87,197,.09);color:var(--vz-primary,#2457c5);text-decoration:none;font-size:.88rem}
+.vz-widget-area{display:grid;gap:16px;margin-block:20px}
+.vz-widget{background:var(--surface,#fff);border:1px solid var(--border,#dce3ee);border-radius:14px;padding:16px}
+.vz-widget-title{margin:0 0 10px;font-size:1.05rem}

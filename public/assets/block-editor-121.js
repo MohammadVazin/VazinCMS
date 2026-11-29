@@ -25,8 +25,6 @@ dragStatus.setAttribute('aria-live','polite');
 dragStatus.setAttribute('aria-atomic','true');
 root.before(dragStatus);
 
-// History is local to this editor instance and never contains CSRF tokens,
-// page metadata or credentials. Missing module falls back to normal editing.
 const historyModel=typeof window.VazinBlockHistory==='function'
   ?new window.VazinBlockHistory(JSON.stringify(doc)):null;
 let historyUi=null,undoButton=null,redoButton=null,historyStatus=null;
@@ -38,6 +36,7 @@ if(historyModel){
   historyUi.innerHTML='<div class="vz-history-actions">'+
     '<button type="button" data-block-undo aria-keyshortcuts="Control+Z Meta+Z" disabled>واگرد</button>'+
     '<button type="button" data-block-redo aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" disabled>ازنو</button>'+
+    '<button type="button" data-toggle-live-preview>پیش‌نمایش زنده بلوک‌ها</button>'+
     '</div><small>تاریخچه فقط در همین صفحه است؛ ذخیرهٔ خودکار نیست.</small>'+
     '<span class="vz-history-status" role="status" aria-live="polite"></span>';
   root.before(historyUi);
@@ -46,6 +45,18 @@ if(historyModel){
   historyStatus=historyUi.querySelector('.vz-history-status');
   root.setAttribute('tabindex','-1');
 }
+
+const previewBox=document.createElement('section');
+previewBox.className='card content-body';
+previewBox.hidden=true;
+previewBox.style.marginTop='12px';
+previewBox.setAttribute('aria-label','پیش‌نمایش زنده محتوا');
+root.after(previewBox);
+historyUi?.querySelector('[data-toggle-live-preview]')?.addEventListener('click',()=>{
+  previewBox.hidden=!previewBox.hidden;
+  renderPreview();
+});
+
 function historyControls(){
   if(!historyModel)return;
   undoButton.disabled=!historyModel.canUndo;
@@ -100,8 +111,6 @@ if(historyModel){
   };
   root.addEventListener('keydown',onHistoryKey);
   historyUi.addEventListener('keydown',onHistoryKey);
-  // Native/mobile history events also update the model, rather than
-  // leaving hidden block_document out of sync with a textarea.
   root.addEventListener('beforeinput',event=>{
     if(event.isComposing||!['historyUndo','historyRedo'].includes(event.inputType))return;
     if(!event.cancelable)return;
@@ -112,7 +121,11 @@ if(historyModel){
 
 const labels={
   paragraph:'متن',heading:'عنوان',list:'فهرست',image:'تصویر',
-  gallery:'گالری',button:'دکمه',embed:'جاسازی',code:'کد',columns:'ستون‌ها'
+  gallery:'گالری',button:'دکمه',embed:'جاسازی',video:'ویدیو (آپارات/یوتیوب/MP4)',code:'کد',columns:'ستون‌ها',
+  hero:'بخش قهرمان (Hero)',features:'کارت‌های ویژگی',pricing:'جدول تعرفه‌ها',faq:'سوالات متداول (FAQ)',
+  testimonial:'دیدگاه مشتری',cta:'بنر فراخوان (CTA)',stats:'شمارنده آمار',callout:'جعبه نکته مهم',
+  quote:'نقل‌قول',table:'جدول داده',accordion:'آکاردئون',tabs:'تب‌های محتوایی',
+  divider:'خط جداکننده',spacer:'فاصله‌گذار',shortcode:'شورت‌کد پویا',toc:'فهرست خودکار مطالب (TOC)'
 };
 function esc(value){
   return String(value??'').replace(/[&<>"']/g,c=>
@@ -125,15 +138,32 @@ function columnText(block){
       .map(columnText).filter(Boolean).join('\n\n');
   }
   const d=block?.data||{};
-  return typeof d.text==='string'?d.text:(typeof d.code==='string'?d.code:'');
+  return typeof d.text==='string'?d.text:(typeof d.title==='string'?d.title:(typeof d.code==='string'?d.code:''));
+}
+function renderPreview(){
+  if(previewBox.hidden)return;
+  previewBox.innerHTML='<strong>پیش‌نمایش ساختار زنده ('+doc.blocks.length+' بلوک):</strong><hr class="cms-divider">'+
+    doc.blocks.map(b=>{
+      const d=b?.data||{};
+      if(b.type==='heading')return '<h'+(d.level||2)+'>'+esc(d.text||'')+'</h'+(d.level||2)+'>';
+      if(b.type==='hero')return '<section class="cms-hero"><span class="cms-hero-badge">'+esc(d.badge||'')+'</span><h2>'+esc(d.title||'')+'</h2><p>'+esc(d.subtitle||'')+'</p></section>';
+      if(b.type==='callout')return '<aside class="cms-callout cms-callout--'+esc(d.tone||'info')+'"><strong>'+esc(d.title||'')+'</strong><p>'+esc(d.text||'')+'</p></aside>';
+      if(b.type==='quote'||b.type==='testimonial')return '<blockquote class="cms-quote"><p>'+esc(d.text||d.quote||'')+'</p><cite>'+esc(d.cite||d.author||'')+'</cite></blockquote>';
+      if(b.type==='cta')return '<section class="cms-cta-banner"><h3>'+esc(d.title||'')+'</h3><p>'+esc(d.text||'')+'</p></section>';
+      if(b.type==='divider')return '<hr class="cms-divider">';
+      if(b.type==='toc')return '<nav class="cms-toc"><strong>'+esc(d.title||'فهرست مطالب')+'</strong></nav>';
+      if(String(b.type||'').includes('/'))return '<aside class="cms-callout"><strong>بلوک ماژول: '+esc(b.type)+'</strong></aside>';
+      return '<p>'+esc(d.text||d.code||d.label||b.type||'')+'</p>';
+    }).join('');
 }
 function sync(){
   const previous=hidden.value;
   hidden.value=JSON.stringify(doc);
   if(legacy)legacy.value=doc.blocks.map(columnText).filter(Boolean).join('\n\n');
   if(previous!==hidden.value)form.dispatchEvent(new CustomEvent('vazin:block-document-change'));
+  renderPreview();
 }
-function headingLevels(level,key){
+function headingLevels(level){
   return [2,3,4,5,6].map(v=>
     '<option value="'+v+'"'+(Number(level||2)===v?' selected':'')+'>'+v+'</option>'
   ).join('');
@@ -199,24 +229,46 @@ function galleryField(block){
 
 function field(block){
   const d=block?.data||{};
-  if(block.type==='heading')
+  const t=block?.type||'paragraph';
+  if(t==='heading')
     return '<label>متن عنوان<input data-k="text" value="'+esc(d.text||'')+'"></label>'+
       '<label>سطح عنوان<select data-k="level">'+headingLevels(d.level)+'</select></label>';
-  if(block.type==='list')
-    return '<label>فهرست<textarea data-k="itemsText" rows="4">'+
+  if(t==='list')
+    return '<label>فهرست (هر خط یک مورد)<textarea data-k="itemsText" rows="4">'+
       esc((Array.isArray(d.items)?d.items:[]).join('\n'))+'</textarea></label>';
-  if(block.type==='image')
+  if(t==='image')
     return '<button type="button" data-open-media>انتخاب از کتابخانهٔ تصاویر</button><label>مسیر تصویر<input data-k="src" value="'+esc(d.src||'')+'" placeholder="/uploads/..."></label>'+
       '<label>متن جایگزین<input data-k="alt" value="'+esc(d.alt||'')+'"></label>';
-  if(block.type==='button')
+  if(t==='button')
     return '<label>متن دکمه<input data-k="label" value="'+esc(d.label||'')+'"></label>'+
-      '<label>نشانی دکمه<input data-k="url" value="'+esc(d.url||'')+'"></label>';
-  if(block.type==='embed')
-    return '<label>نشانی جاسازی<input data-k="url" value="'+esc(d.url||'')+'"></label>';
-  if(block.type==='code')
-    return '<label>کد<textarea data-k="code" rows="5">'+esc(d.code||'')+'</textarea></label>';
-  if(block.type==='columns')return columnsField(block);
-  if(block.type==='gallery')return galleryField(block);
+      '<label>نشانی دکمه<input data-k="url" dir="ltr" value="'+esc(d.url||'')+'"></label>';
+  if(t==='embed'||t==='video')
+    return '<label>نشانی ویدیو یا جاسازی (آپارات، یوتیوب، Vimeo یا MP4)<input data-k="url" dir="ltr" value="'+esc(d.url||'')+'" placeholder="https://www.aparat.com/v/..."></label>'+
+      '<label>زیرنویس (اختیاری)<input data-k="caption" value="'+esc(d.caption||'')+'"></label>';
+  if(t==='code')
+    return '<label>کد برنامه<textarea data-k="code" dir="ltr" rows="5">'+esc(d.code||'')+'</textarea></label>';
+  if(t==='shortcode')
+    return '<label>شورت‌کد (مثلاً <code>[product_grid]</code> یا <code>[recent_posts count="4"]</code>)<input data-k="code" dir="ltr" value="'+esc(d.code||'')+'"></label>';
+  if(t==='toc')
+    return '<label>عنوان فهرست مطالب<input data-k="title" value="'+esc(d.title||'فهرست مطالب')+'"></label>';
+  if(t==='divider')
+    return '<small class="muted">خط افقی جداکننده بین بخش‌ها</small>';
+  if(t==='spacer')
+    return '<label>ارتفاع فاصله (پیکسل)<input type="number" min="8" max="200" data-k="height" value="'+esc(d.height||32)+'"></label>';
+  if(t==='hero')
+    return '<div class="form-grid"><label>برچسب بالای تیتر<input data-k="badge" value="'+esc(d.badge||'')+'"></label><label>تیتر اصلی<input data-k="title" value="'+esc(d.title||'')+'"></label><label class="wide">زیرتیتر<textarea data-k="subtitle" rows="2">'+esc(d.subtitle||'')+'</textarea></label><label>متن دکمه<input data-k="cta_label" value="'+esc(d.cta_label||'')+'"></label><label>پیوند دکمه<input dir="ltr" data-k="cta_url" value="'+esc(d.cta_url||'')+'"></label></div>';
+  if(t==='callout')
+    return '<div class="form-grid"><label>عنوان نکته<input data-k="title" value="'+esc(d.title||'')+'"></label><label>لحن نمایش<select data-k="tone">'+['info','success','warning','danger'].map(v=>'<option value="'+v+'"'+((d.tone||'info')===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="wide">متن نکته<textarea data-k="text" rows="3">'+esc(d.text||'')+'</textarea></label></div>';
+  if(t==='quote'||t==='testimonial')
+    return '<label>متن نقل‌قول / دیدگاه<textarea data-k="'+(t==='quote'?'text':'quote')+'" rows="3">'+esc(d.text||d.quote||'')+'</textarea></label><label>نام گوینده / منبع<input data-k="'+(t==='quote'?'cite':'author')+'" value="'+esc(d.cite||d.author||'')+'"></label>';
+  if(t==='cta')
+    return '<div class="form-grid"><label>عنوان فراخوان<input data-k="title" value="'+esc(d.title||'')+'"></label><label>متن دکمه<input data-k="button" value="'+esc(d.button||'ادامه')+'"></label><label class="wide">توضیح<textarea data-k="text" rows="2">'+esc(d.text||'')+'</textarea></label><label class="wide">پیوند دکمه<input dir="ltr" data-k="url" value="'+esc(d.url||'')+'"></label></div>';
+  if(t==='table')
+    return '<label>داده‌های جدول (هر سطر در یک خط؛ ستون‌ها را با <code>|</code> جدا کنید؛ خط اول سرستون است)<textarea data-k="csv" rows="4" placeholder="ویژگی | پلن پایه | پلن حرفه‌ای">'+esc(d.csv||'')+'</textarea></label>';
+  if(t==='features'||t==='faq'||t==='accordion'||t==='pricing'||t==='stats'||t==='tabs'||String(t).includes('/'))
+    return '<label>پیکربندی ساختاریافته بلوک (JSON)<textarea data-k="__json" dir="ltr" rows="4">'+esc(JSON.stringify(d))+'</textarea></label>';
+  if(t==='columns')return columnsField(block);
+  if(t==='gallery')return galleryField(block);
   return '<label>محتوا<textarea data-k="text" rows="5">'+esc(d.text||'')+'</textarea></label>';
 }
 function render(trackHistory=true){
@@ -224,11 +276,12 @@ function render(trackHistory=true){
     '<section class="block-card" data-i="'+i+'">'+
       '<header><b>'+esc(labels[block?.type]||block?.type||'بلوک')+'</b><span>'+
         '<button type="button" data-drag-handle draggable="true" aria-label="جابجایی بلوک؛ Space و کلیدهای جهت‌دار" aria-keyshortcuts="Space ArrowUp ArrowDown Escape" aria-pressed="'+(editorDrag?.mode==='keyboard'&&editorDrag.kind==='top'&&editorDrag.index===i?'true':'false')+'">⠿</button>'+
+        '<button type="button" data-dup title="تکثیر بلوک" aria-label="تکثیر بلوک">⧉</button>'+
         '<button type="button" data-up aria-label="بالا بردن بلوک">↑</button>'+
         '<button type="button" data-down aria-label="پایین بردن بلوک">↓</button>'+
         '<button type="button" data-del aria-label="حذف بلوک">×</button>'+
       '</span></header>'+field(block)+'</section>'
-  ).join('')||'<p class="muted">هنوز بلوکی اضافه نشده است.</p>';
+  ).join('')||'<p class="muted">هنوز بلوکی اضافه نشده است. از نوار ابزار بالا یک بلوک یا الگوی آماده انتخاب کنید.</p>';
   sync();
   if(trackHistory)historyModel?.record(hidden.value);
   historyControls();
@@ -255,8 +308,6 @@ function dragList(state){
 }
 function finishKeyboardDrag(commit){
   if(!editorDrag||editorDrag.mode!=='keyboard')return;
-  const id=editorDrag.kind==='top'?editorDrag.index:
-    [editorDrag.topIndex,editorDrag.colIndex,editorDrag.childIndex].join('-');
   if(!commit)doc=JSON.parse(editorDrag.original);
   else{historyModel?.breakGroup();historyModel?.record(hidden.value);historyControls();}
   editorDrag=null;render(false);
@@ -384,8 +435,11 @@ function editValue(event){
     if(!block||!['paragraph','heading'].includes(block.type))return;
   }
   block.data??={};
-  if(key==='itemsText')block.data.items=target.value.split(/\n/).filter(Boolean);
-  else if(key==='level'||key==='columns')block.data[key]=Number(target.value);
+  if(key==='__json'){
+    try{const parsed=JSON.parse(target.value);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))block.data=parsed;}catch(_e){return;}
+  }
+  else if(key==='itemsText')block.data.items=target.value.split(/\n/).filter(Boolean);
+  else if(key==='level'||key==='columns'||key==='height')block.data[key]=Number(target.value);
   else block.data[key]=target.value;
   sync();
   const identity=inputIdentity(target);
@@ -442,7 +496,8 @@ root.addEventListener('click',event=>{
     }
   }
   const i=top.i;
-  if(button.hasAttribute('data-del'))doc.blocks.splice(i,1);
+  if(button.hasAttribute('data-dup'))doc.blocks.splice(i+1,0,JSON.parse(JSON.stringify(doc.blocks[i])));
+  else if(button.hasAttribute('data-del'))doc.blocks.splice(i,1);
   else if(button.hasAttribute('data-up')&&i>0)
     [doc.blocks[i-1],doc.blocks[i]]=[doc.blocks[i],doc.blocks[i-1]];
   else if(button.hasAttribute('data-down')&&i<doc.blocks.length-1)
@@ -450,21 +505,52 @@ root.addEventListener('click',event=>{
   else return;
   render();
 });
+function defaultBlockData(type){
+  if(type==='list')return {items:[]};
+  if(type==='heading')return {text:'',level:2};
+  if(type==='gallery')return {images:[],columns:3};
+  if(type==='button')return {label:'',url:''};
+  if(type==='image')return {src:'',alt:''};
+  if(type==='embed'||type==='video')return {url:'',caption:''};
+  if(type==='code')return {code:''};
+  if(type==='shortcode')return {code:'[recent_posts count="4"]'};
+  if(type==='toc')return {title:'فهرست مطالب'};
+  if(type==='divider')return {};
+  if(type==='spacer')return {height:32};
+  if(type==='hero')return {badge:'ویژه',title:'',subtitle:'',cta_label:'شروع کنید',cta_url:'/'};
+  if(type==='callout')return {tone:'info',title:'نکته مهم',text:''};
+  if(type==='quote')return {text:'',cite:''};
+  if(type==='testimonial')return {quote:'',author:''};
+  if(type==='cta')return {title:'',text:'',button:'ادامه',url:'/'};
+  if(type==='table')return {csv:"ویژگی | توضیح\nسرعت | بسیار بالا"};
+  if(type==='features')return {items:[{title:'ویژگی اول',description:'توضیح کوتاه'}]};
+  if(type==='faq'||type==='accordion')return {items:[{question:'سوال متداول؟',answer:'پاسخ شفاف و کوتاه.'}]};
+  if(type==='pricing')return {plans:[{name:'حرفه‌ای',price:'۹۹۰,۰۰۰ تومان',featured:true,features:['پشتیبانی ۲۴/۷'],cta_label:'انتخاب',cta_url:'/shop'}]};
+  if(type==='stats')return {items:[{value:'+۱۰۰',label:'مشتری فعال'}]};
+  if(type==='tabs')return {items:[{title:'تب اول',content:'محتوای تب اول'}]};
+  if(type==='columns')return {columns:[{blocks:[]},{blocks:[]}]};
+  if(String(type).includes('/'))return {};
+  return {text:''};
+}
 document.querySelectorAll('[data-add-block]').forEach(button=>
   button.addEventListener('click',()=>{
     const type=button.dataset.addBlock;
-    if(!Object.hasOwn(labels,type))return;
-    const data=type==='list'?{items:[]}:type==='heading'?{text:'',level:2}:
-      type==='gallery'?{images:[],columns:3}:type==='button'?{label:'',url:''}:
-      type==='image'?{src:'',alt:''}:type==='embed'?{url:''}:
-      type==='code'?{code:''}:type==='columns'?
-      {columns:[{blocks:[]},{blocks:[]}]}:{text:''};
-    doc.blocks.push({type,data});
+    if(!Object.hasOwn(labels,type)&&!String(type||'').includes('/'))return;
+    doc.blocks.push({type,data:defaultBlockData(type)});
     render();
   })
 );
-// Recovery is a normal undoable editor change. It never submits the form
-// or edits slug, locale, SEO or publication controls.
+document.querySelectorAll('[data-insert-pattern]').forEach(button=>
+  button.addEventListener('click',()=>{
+    try{
+      const blocks=JSON.parse(button.dataset.insertPattern||'[]');
+      if(Array.isArray(blocks)&&blocks.length){
+        doc.blocks.push(...blocks);
+        render();
+      }
+    }catch(_e){}
+  })
+);
 form.addEventListener('vazin:restore-block-document',event=>{
   const value=event.detail?.block_document;
   if(typeof value!=='string'||value.length>1048576)return;

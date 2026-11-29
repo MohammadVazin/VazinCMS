@@ -51,7 +51,7 @@ $cleanup = static function (string $dir) use (&$cleanup): void {
 
 try {
     // 1. Version & Pure Micro-Core Verification
-    $assert(Version::current() === '11.1.0', 'Expected Version 11.1.0, got ' . Version::current());
+    $assert(Version::current() === '12.0.0', 'Expected Version 12.0.0, got ' . Version::current());
     $assert(!is_file($root . '/src/TravelVisaCommerceService.php'), 'Vertical TravelVisa class still in src/');
     $assert(!is_file($root . '/src/VisaApplicationService.php'), 'Vertical Visa class still in src/');
     $assert(!is_dir($root . '/extensions/modules/vazin-ai-site-assistant'), 'Proprietary AI module still in public repo');

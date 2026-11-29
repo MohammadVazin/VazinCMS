@@ -119,6 +119,15 @@ final class CommerceService
     }
 
     /**
+     * @return array<string,mixed>|null
+     */
+    public function findProductBySlug(string $slug): ?array
+    {
+        $this->ensureSchema();
+        return $this->db->findOneBy('products', ['slug' => strtolower(trim($slug)), 'status' => 'active']);
+    }
+
+    /**
      * @param array<string,mixed> $input
      */
     public function createCoupon(array $input): int

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace VazinCMS;
-use VazinCMS\Controllers\{AccountController,AdminWorkspaceController,AuthController,BlueprintAdminController,ContentController,DeveloperApiController,DocumentationController,ExtensionController,HeadlessApiController,InstallController};
+use VazinCMS\Controllers\{AccountController,AdminWorkspaceController,AuthController,BlueprintAdminController,ContentController,DeveloperApiController,DocumentationController,ExtensionController,HeadlessApiController,InstallController,PlatformToolsController,TaxonomyAdminController,UserManagementController,WidgetAdminController};
 use Throwable;
 final class App{
  public function run():void{
@@ -51,6 +51,7 @@ final class App{
      return;
    }
    if(!is_file(RuntimePaths::storage().'/installed.lock')&&$path!=='/install'&&$path!=='/health'){header('Location: /install');return;}
+   PublicationScheduler::tickIfNeeded(Database::connection());
    if(SiteScopedIntegrationSurfaceGate::isIntegrationPath($path)
       &&SiteScopedRuntimePolicy::scopedMode(Database::connection())
       &&!SiteScopedIntegrationSurfaceGate::allowed($path)){
@@ -101,6 +102,10 @@ final class App{
   if($path==='/connector/v1/deployment-info'){$this->connectorDeploymentInfo();return true;}
   if($path==='/connector/v2/status'){$this->connectorStatus();return true;}
 
+  if(in_array($path,['/feed','/rss.xml'],true)){$this->serveFeed('rss',null);return true;}
+  if($path==='/feed.json'){$this->serveFeed('json',null);return true;}
+  if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/feed$#',$path,$match)===1){$this->serveFeed('rss',$match[1]);return true;}
+
   if($path==='/api/v1/status'){(new HeadlessApiController())->status();return true;}
   if($path==='/api/v1/types'){(new HeadlessApiController())->types();return true;}
   if(preg_match('#^/api/v1/entries/([a-z0-9][a-z0-9-]{0,62})$#',$path,$match)===1){(new HeadlessApiController())->entries($match[1]);return true;}
@@ -123,15 +128,24 @@ final class App{
   if($path==='/admin/pages'){(new ContentController())->pages();return true;}
   if($path==='/admin/pages/autosave'){(new ContentController())->autosave();return true;}
   if($path==='/admin/pages/restore-trash'){(new ContentController())->restoreTrash();return true;}
+  if($path==='/admin/taxonomies'){(new TaxonomyAdminController())->admin();return true;}
   if($path==='/admin/content-types'){(new BlueprintAdminController())->contentTypes();return true;}
   if($path==='/admin/blueprints'){(new BlueprintAdminController())->blueprints();return true;}
   if($path==='/admin/menus'){(new ContentController())->menus();return true;}
+  if($path==='/admin/widgets'){(new WidgetAdminController())->index();return true;}
   if($path==='/admin/media'){(new ContentController())->media();return true;}
   if($path==='/admin/media/picker'){(new ContentController())->mediaPicker();return true;}
   if($path==='/admin/revisions'){(new ContentController())->revisions();return true;}
   if($path==='/admin/layouts'){(new \VazinCMS\Controllers\SiteCanvasController())->handle();return true;}
   if($path==='/admin/template-builder'){(new \VazinCMS\Controllers\SiteTemplateBuilderController())->handle();return true;}
   if($path==='/admin/design'){(new \VazinCMS\Controllers\SiteDesignController())->handle();return true;}
+  if($path==='/admin/customizer'){(new PlatformToolsController())->customizer();return true;}
+  if($path==='/admin/marketplace'){(new PlatformToolsController())->marketplace();return true;}
+  if($path==='/admin/redirects'){(new PlatformToolsController())->redirects();return true;}
+  if($path==='/admin/site-health'){(new PlatformToolsController())->siteHealth();return true;}
+  if($path==='/admin/webhooks'){(new PlatformToolsController())->webhooks();return true;}
+  if($path==='/admin/backup'){(new PlatformToolsController())->backup();return true;}
+  if($path==='/admin/users'){(new UserManagementController())->index();return true;}
   if($path==='/admin/settings'){(new ContentController())->settings();return true;}
   if($path==='/admin/modules'||$path==='/admin/extensions'){(new ExtensionController())->index();return true;}
   if(preg_match('#^/module-assets/([a-z0-9][a-z0-9-]{1,78})/([A-Za-z0-9._/-]+)$#',$path,$match)===1){ExtensionAsset::serve('module',$match[1],$match[2]);return true;}
@@ -140,11 +154,21 @@ final class App{
   if($path==='/search'){header('Content-Type: application/json; charset=utf-8');$q=(string)($_GET['q']??'');$locale=(string)($_GET['locale']??'');$type=(string)($_GET['type']??'');echo json_encode(['ok'=>true,'items'=>SearchIndex::search(Database::connection(),$q,$locale,$type)],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);return true;}
   if($path==='/'){(new ContentController())->home();return true;}
   if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)$#',$path,$match)===1){(new ContentController())->home($match[1]);return true;}
+  if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/search$#',$path,$match)===1){(new ContentController())->publicSearch($match[1]);return true;}
+  if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/category/([a-z0-9][a-z0-9-]{0,150})$#',$path,$match)===1){(new TaxonomyAdminController())->publicTerm($match[1],'category',$match[2]);return true;}
+  if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/tag/([a-z0-9][a-z0-9-]{0,150})$#',$path,$match)===1){(new TaxonomyAdminController())->publicTerm($match[1],'tag',$match[2]);return true;}
+  if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/taxonomy/([a-z0-9][a-z0-9_-]{1,48})/([a-z0-9][a-z0-9-]{0,150})$#',$path,$match)===1){(new TaxonomyAdminController())->publicTerm($match[1],$match[2],$match[3]);return true;}
   if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/my-account$#',$path,$match)===1){(new AccountController())->dashboard($match[1]);return true;}
   if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/archive$#',$path,$match)===1){(new ContentController())->archive($match[1]);return true;}
   if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/page/([a-z0-9][a-z0-9-]{0,188})$#',$path,$match)===1){(new ContentController())->page($match[1],$match[2]);return true;}
   if(preg_match('#^/(fa|ar|en|ru|tr|hy|kk|tg|zh)/module/([a-z0-9][a-z0-9-]{1,78})$#',$path,$match)===1){(new ContentController())->module($match[1],$match[2]);return true;}
   return false;
+ }
+ private function serveFeed(string $format,?string $locale):void{
+  $pdo=Database::connection();$siteId=SiteContext::id();$base=(string)getenv('APP_URL');
+  $siteName=SiteBrand::name();
+  if($format==='json'){header('Content-Type: application/feed+json; charset=utf-8');echo FeedService::renderJsonFeed($pdo,$siteId,$siteName,$base,$locale);return;}
+  header('Content-Type: application/rss+xml; charset=utf-8');echo FeedService::renderRss($pdo,$siteId,$siteName,$base,$locale);
  }
  private function identityUnavailable(string $code='identity_provider_unavailable',int $status=503):void{
     $code=in_array($code,['identity_provider_unavailable','invalid_oauth_callback'],true)?$code:'identity_provider_unavailable';
@@ -202,10 +226,10 @@ final class App{
        .'<p><code dir="ltr">'.$codeSafe.'</code></p>'
        .'<a href="/">'.$backSafe.'</a></main></body></html>';
   }
- private function securityHeaders(string $path):void{$nonce=Security::cspNonce();$isTelegramMiniApp=str_starts_with($path,'/telegram/assistant/');header('X-Content-Type-Options: nosniff');if(!$isTelegramMiniApp)header('X-Frame-Options: SAMEORIGIN');header('Referrer-Policy: no-referrer');header("Permissions-Policy: camera=(), microphone=(), geolocation=()");$frameAncestors=$isTelegramMiniApp?"'self' https://web.telegram.org https://*.telegram.org":"'self'";header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; script-src 'self' 'nonce-{$nonce}' https://telegram.org; frame-src https://oauth.telegram.org; connect-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors {$frameAncestors}; base-uri 'self'");}
+ private function securityHeaders(string $path):void{$nonce=Security::cspNonce();$isTelegramMiniApp=str_starts_with($path,'/telegram/assistant/');header('X-Content-Type-Options: nosniff');if(!$isTelegramMiniApp)header('X-Frame-Options: SAMEORIGIN');header('Referrer-Policy: no-referrer');header("Permissions-Policy: camera=(), microphone=(), geolocation=()");$frameAncestors=$isTelegramMiniApp?"'self' https://web.telegram.org https://*.telegram.org":"'self'";header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; script-src 'self' 'nonce-{$nonce}' https://telegram.org; frame-src 'self' https://oauth.telegram.org https://www.youtube-nocookie.com https://www.aparat.com https://player.vimeo.com; connect-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors {$frameAncestors}; base-uri 'self'");}
  private function health():void{$ok=false;try{Database::connection()->query('SELECT 1');$ok=true;}catch(Throwable){}http_response_code($ok?200:503);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');echo json_encode(['ok'=>$ok,'service'=>'VazinCMS','version'=>Version::current()],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);}
  private function connectorHealth():void{$secret=(string)getenv('VAZIN_CONNECTOR_SECRET');$ts=(string)($_SERVER['HTTP_X_VAZIN_TIMESTAMP']??'');$sig=(string)($_SERVER['HTTP_X_VAZIN_SIGNATURE']??'');$payload=$ts."\nGET\n/connector/v1/health";if($secret===''||!ctype_digit($ts)||abs(time()-(int)$ts)>300||!hash_equals(hash_hmac('sha256',$payload,$secret),$sig)){http_response_code(401);header('Content-Type: application/json; charset=utf-8');echo '{"ok":false}';return;}$this->health();}
- private function connectorDeploymentInfo():void{$path='/connector/v1/deployment-info';$secret=(string)getenv('VAZIN_CONNECTOR_SECRET');$ts=(string)($_SERVER['HTTP_X_VAZIN_TIMESTAMP']??'');$sig=(string)($_SERVER['HTTP_X_VAZIN_SIGNATURE']??'');$payload=$ts."\nGET\n".$path;if($secret===''||!ctype_digit($ts)||abs(time()-(int)$ts)>300||!hash_equals(hash_hmac('sha256',$payload,$secret),$sig)){http_response_code(401);header('Content-Type: application/json; charset=utf-8');echo '{"ok":false}';return;}$pdo=Database::connection();$modules=array_map(static fn(array$row):array=>['module_key'=>$row['extension_key'],'version'=>$row['version'],'is_enabled'=>1],ExtensionManager::activeModules());header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'product'=>'VazinCMS','version'=>Version::current(),'php'=>PHP_VERSION,'database'=>$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME),'modules'=>$modules,'capabilities'=>['microkernel-v2','module-schema-v2','isolated-module-db','dynamic-content-engine','site-blueprints','page-cache','headless-api-v1','target-preview','registered-backup','rollback','extension-packages','theme-runtime','module-routes','module-hooks','seo-advisories']],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);}
+ private function connectorDeploymentInfo():void{$path='/connector/v1/deployment-info';$secret=(string)getenv('VAZIN_CONNECTOR_SECRET');$ts=(string)($_SERVER['HTTP_X_VAZIN_TIMESTAMP']??'');$sig=(string)($_SERVER['HTTP_X_VAZIN_SIGNATURE']??'');$payload=$ts."\nGET\n".$path;if($secret===''||!ctype_digit($ts)||abs(time()-(int)$ts)>300||!hash_equals(hash_hmac('sha256',$payload,$secret),$sig)){http_response_code(401);header('Content-Type: application/json; charset=utf-8');echo '{"ok":false}';return;}$pdo=Database::connection();$modules=array_map(static fn(array$row):array=>['module_key'=>$row['extension_key'],'version'=>$row['version'],'is_enabled'=>1],ExtensionManager::activeModules());header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'product'=>'VazinCMS','version'=>Version::current(),'php'=>PHP_VERSION,'database'=>$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME),'modules'=>$modules,'capabilities'=>['microkernel-v2','module-schema-v2','isolated-module-db','dynamic-content-engine','taxonomies-v2','block-studio-27','block-patterns','shortcodes-oembed','rbac-roles-v2','live-customizer','portable-backup','rss-json-feeds','site-blueprints','page-cache','headless-api-v1','target-preview','registered-backup','rollback','extension-packages','theme-runtime','module-routes','module-hooks','seo-advisories']],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);}
  private function connectorStatus():void{$path='/connector/v2/status';$secret=(string)getenv('VAZIN_CONNECTOR_SECRET');$ts=(string)($_SERVER['HTTP_X_VAZIN_TIMESTAMP']??'');$nonce=(string)($_SERVER['HTTP_X_VAZIN_NONCE']??'');$sig=(string)($_SERVER['HTTP_X_VAZIN_SIGNATURE']??'');$payload=$ts."\n".$nonce."\nGET\n".$path;if($secret===''||!ctype_digit($ts)||abs(time()-(int)$ts)>120||!preg_match('/^[a-f0-9]{32,128}$/',$nonce)||!hash_equals(hash_hmac('sha256',$payload,$secret),$sig)){http_response_code(401);header('Content-Type: application/json; charset=utf-8');echo '{"ok":false,"code":"unauthorized"}';return;}try{$schema=SchemaHealth::repairAuthentication();$pdo=Database::connection();$driver=$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);$pdo->exec($driver==='sqlite'?"DELETE FROM connector_nonces WHERE expires_at < datetime('now')":"DELETE FROM connector_nonces WHERE expires_at < CURRENT_TIMESTAMP");$insert=$pdo->prepare($driver==='sqlite'?"INSERT INTO connector_nonces(nonce,expires_at) VALUES(:nonce,datetime('now','+5 minutes'))":"INSERT INTO connector_nonces(nonce,expires_at) VALUES(:nonce,CURRENT_TIMESTAMP + INTERVAL '5 minutes')");try{$insert->execute(['nonce'=>$nonce]);}catch(Throwable){http_response_code(409);header('Content-Type: application/json; charset=utf-8');echo '{"ok":false,"code":"replayed_request"}';return;}$owner=(int)$pdo->query("SELECT COUNT(*) FROM users WHERE role='owner' AND status='active'")->fetchColumn();$loginView=is_file(dirname(__DIR__).'/views/login.php');$ok=$owner>0&&$loginView;header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>$ok,'service'=>'VazinCMS','version'=>Version::current(),'connector_version'=>'2.3.0','checks'=>['database'=>true,'authentication_schema'=>$schema['ok'],'active_owner'=>$owner>0,'login_view'=>$loginView,'login_path'=>'/login'],'repaired'=>$schema['repairs'],'checked_at'=>gmdate('c')],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);}catch(Throwable $e){$correlation=bin2hex(random_bytes(6));error_log('[VazinCMS connector correlation='.$correlation.'] '.$e);http_response_code(503);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'code'=>'authentication_unhealthy','correlation'=>$correlation],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);}}
  private function notFound():void{http_response_code(404);View::renderPublic('not-found',['locale'=>UiLocale::detect()]);}
 }

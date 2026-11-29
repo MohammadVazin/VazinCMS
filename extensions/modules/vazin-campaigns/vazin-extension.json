@@ -1,0 +1,32 @@
+{
+  "schema": 2,
+  "key": "vazin-campaigns",
+  "type": "module",
+  "name": "کمپین‌های فروش، نوار اعلان و شمارش معکوس",
+  "version": "12.0.0",
+  "description": "افزایش نرخ تبدیل سایت با بنرهای جشنواره، شمارش معکوس فروش ویژه و اعلان‌های هدفمند بدون افت سرعت.",
+  "author": "Vazin Online",
+  "category": "marketing",
+  "requires": {
+    "php": ">=8.2.0",
+    "vazincms": ">=11.0.0",
+    "extensions": {}
+  },
+  "permissions": [
+    "db:isolated",
+    "routes:admin",
+    "routes:api",
+    "blocks:register"
+  ],
+  "site_scoped": true,
+  "admin_navigation": [
+    {
+      "label": "کمپین‌ها و جشنواره‌ها",
+      "path": "/admin/campaigns",
+      "order": 37
+    }
+  ],
+  "bootstrap": "bootstrap.php",
+  "default_status": "active",
+  "protected": false
+}

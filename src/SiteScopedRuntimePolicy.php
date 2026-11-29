@@ -18,6 +18,9 @@ final class SiteScopedRuntimePolicy
         'vazin-comments' => true,
         'vazin-analytics' => true,
         'vazin-memberships' => true,
+        'vazin-kb' => true,
+        'vazin-sliders' => true,
+        'vazin-campaigns' => true,
     ];
     private const SAFE_BUNDLED_THEMES = [
         'vazin-default' => true,

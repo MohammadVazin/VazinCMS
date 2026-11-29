@@ -2,7 +2,7 @@
   "schema": 2,
   "product": "VazinCMS",
   "type": "vazincms",
-  "version": "11.1.0",
+  "version": "12.0.0",
   "minimum_php": "8.2",
   "entrypoint": "deploy/install.sh",
   "upgrade_only": false,
@@ -21,7 +21,8 @@
     "10.30.2",
     "10.30.3",
     "11.0.0",
-    "11.1.0"
+    "11.1.0",
+    "12.0.0"
   ],
   "release_channel": "stable",
   "risk_level": "low",
@@ -32,6 +33,6 @@
     "vazinpay": ">=21.4.1"
   },
   "release_notes": [
-    "VazinCMS 11.1.0: Full Integrated Admin & Public UI, 7 Official Schema v2 Modules (Commerce, LMS, Booking, Forms, Comments & Star Reviews, Privacy-First Analytics, VIP Memberships), 3 Bundled Themes (Default, Editorial, Storefront), 1-Click Web Setup Blueprint Wizard, and Official Portal Rollout."
+    "VazinCMS 12.0.0 (Generation 12): Full WordPress Parity & Beyond — 27-Block Visual Studio with Block Patterns & Live Preview, Hierarchical Taxonomies (Categories, Tags & Custom Taxonomies), Multi-Location Hierarchical Menus, Dynamic Widget Areas, Safe Shortcodes & oEmbed (Aparat/YouTube/Vimeo), RSS 2.0 & JSON Feeds, WordPress-Grade Editorial RBAC Roles, Scheduled Auto-Publishing, Password-Protected Content, Live Theme Customizer, Curated Marketplace, 301/302 Redirects Hub, Site Health & Cache Diagnostics, Portable JSON Backup/Restore, Single Product & Course Detail Pages, and 16 Official Bundled Modules (+ Knowledge Base, Responsive Sliders, Sales Campaigns)."
   ]
 }

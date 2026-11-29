@@ -2,6 +2,23 @@
 
 All notable changes to **VazinCMS** are documented in this file.
 
+## [12.0.0] - 2026-11-29
+
+### Added
+- **Block Studio v12 (27 Core Blocks + Block Patterns + Live Preview):** Added `quote`, `table`, `accordion`, `tabs`, `video` (Aparat/YouTube/Vimeo/MP4 via `OEmbedService`), `divider`, `spacer`, `shortcode`, and automatic `toc` (Table of Contents), plus `BlockPatternRegistry`, block duplication, dynamic Module Blocks in the visual palette, and full public structured rendering.
+- **Native Taxonomies Engine (`TaxonomyService`):** Hierarchical Categories, inline auto-created Tags, no-code Custom Taxonomies (`/admin/taxonomies`), and SEO-friendly `/<locale>/category/<slug>` & `/<locale>/tag/<slug>` archives.
+- **Multi-Location Hierarchical Menus (`MenuService`) & Dynamic Widget Areas (`WidgetService`):** Nested dropdown submenus across Header/Footer/Mobile/Topbar, 1-click quick-add from Pages/Categories, and 7 dynamic sidebar/footer widget areas (`/admin/widgets`).
+- **Safe Shortcodes (`ShortcodeRegistry`), RSS 2.0 & JSON Feeds (`FeedService`) & Unified Search (`/<locale>/search`):** Non-eval shortcode engine bridged to Module Blocks, plus `/feed`, `/rss.xml`, `/feed.json`, and `/<locale>/feed`.
+- **WordPress-Grade Editorial RBAC (`RoleManager`), Scheduled Auto-Publishing (`PublicationScheduler`) & Password-Protected Content (`PostMetaService`):** 6 roles (`owner`, `admin`, `editor`, `author`, `contributor`, `subscriber`), `pending_review` / `scheduled` / `private` states, sticky posts, and password-gated pages.
+- **Live Theme Customizer (`/admin/customizer`), Curated Marketplace (`/admin/marketplace`), 301/302 Redirects Hub (`/admin/redirects`), Site Health & Cache Control (`/admin/site-health`), Webhooks (`/admin/webhooks`), and Portable JSON Backup/Restore (`/admin/backup`).**
+- **Single Product (`/shop/<slug>`) & Single Course (`/courses/<slug>`) Pages** with integrated customer star reviews, plus **3 New Schema v2 Official Modules**:
+  - `vazin-kb`: Knowledge Base & Help Center (`/kb`, `/admin/kb`) with search and helpfulness voting.
+  - `vazin-sliders`: Zero-jQuery accessible hero/banner carousel builder (`/admin/sliders`).
+  - `vazin-campaigns`: Promotional campaigns, coupon banners, and sales countdowns (`/admin/campaigns`).
+
+### Fixed
+- Eliminated legacy duplicate header/footer shell includes in `menus`, `media`, `webhooks`, and secondary admin views.
+
 ## [11.1.0] - 2026-11-22
 
 ### Added

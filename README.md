@@ -1,21 +1,22 @@
-# VazinCMS v11.1.0
+# VazinCMS v12.0.0
 
 **Next-Generation Capability-Isolated, Module-Centric Content Management System**  
-*Engineered to outperform WordPress in security, speed, multi-tenancy, and modularity — suitable for every website.*
+*Engineered to outperform WordPress in security, speed, editorial power, visual editing, and modularity — suitable for every website.*
 
 [نسخهٔ فارسی در پایین صفحه](#-راهنمای-فارسی-vazincms-v11) · [Official Portal](https://cms.vazin.online) · [Module SDK v2](docs/MODULE-SDK-V2-FA.md) · [Security Policy](SECURITY.md)
 
 ---
 
-## Why VazinCMS Beats WordPress
+## Why VazinCMS v12 Beats WordPress
 
-| Capability | Legacy WordPress | VazinCMS v11 (Micro-Kernel) |
+| Capability | Legacy WordPress | VazinCMS v12 (Generation 12 Micro-Kernel) |
 | :--- | :--- | :--- |
 | **Plugin Security** | Any plugin has full root access to DB, `.env`, and `users` | **Capability-Based Schema v2 (`permissions`)** + isolated `mod_<key>_*` tables + Ed25519 sandbox |
-| **Crash Resilience** | One faulty plugin triggers a White Screen of Death | **Fault-Isolated Hook, Filter & Block Bus** — module exceptions never crash pages |
-| **Data Model** | Slow EAV `wp_postmeta` joins degrade at scale | **Dynamic Content Engine** — structured single-table rows + typed schema validation |
-| **Core Features** | Needs 20+ conflicting plugins (Elementor, Yoast, WPML, ACF, WP Rocket) | **Built-in** Visual Template Builder, Multilingual (RTL/LTR), SEO, Edge Page Cache & Headless API |
-| **Site Readiness** | Manual plugin stitching per project | **7 One-Click Site Blueprints** (Corporate, E-Commerce, Magazine, Academy/LMS, Booking, Portfolio, Blog) |
+| **Crash Resilience** | One faulty plugin triggers a White Screen of Death | **Fault-Isolated Hook, Filter, Shortcode & Block Bus** — module exceptions never crash pages |
+| **Visual Block Studio** | Gutenberg requires heavy React bundles & fragmented block packs | **27 Native Blocks + Block Patterns + Module Blocks + Live Preview + TOC + Safe Shortcodes & oEmbed** |
+| **Taxonomies & Menus** | Custom taxonomies require code/plugins | **Built-in Hierarchical Categories, Tags, Custom Taxonomies, Multi-Location Menus & Dynamic Widgets** |
+| **Editorial & RBAC** | Needs User Role Editor & editorial workflow plugins | **6 Native Roles (`owner`, `admin`, `editor`, `author`, `contributor`, `subscriber`) + Scheduled Publishing + Password Gate** |
+| **Bundled Ecosystem** | Needs 20+ conflicting plugins (WooCommerce, LearnDash, Yoast, Elementor, WP Rocket, Redirection) | **16 Official Modules + 3 Themes + Live Customizer + 301 Redirects + Site Health + Portable JSON/WXR Backup** |
 | **Databases** | MySQL only | **SQLite** (zero-config instant start), **PostgreSQL**, and **MySQL/MariaDB** |
 | **Multi-Tenancy** | Fragile table-prefix Multisite | **Native `site_id` Isolation (`SiteScoped*`)** across Core & Schema v2 modules |
 

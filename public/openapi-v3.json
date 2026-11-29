@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "VazinCMS Developer API",
-    "version": "11.1.0",
+    "version": "12.0.0",
     "description": "Headless CMS API v1, Module Schema v2 Endpoints, and Enterprise Developer API v3."
   },
   "servers": [

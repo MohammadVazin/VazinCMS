@@ -26,9 +26,42 @@ return static function (ModuleContext $module): void {
             $html .= '<article class="vz-course-card"><h3>' . $esc((string) $c['title']) . '</h3>'
                 . '<p>' . $esc((string) $c['summary']) . '</p>'
                 . '<small>مدرس: ' . $esc((string) $c['instructor']) . ' | ' . (int) $c['duration_hours'] . ' ساعت</small>'
-                . '<a href="/courses?id=' . (int) $c['id'] . '">مشاهده و ثبت‌نام</a></article>';
+                . '<a href="/courses/' . $esc((string) $c['slug']) . '">مشاهده سرفصل و ثبت‌نام</a></article>';
         }
         return $html . '</div></section>';
+    });
+
+    $module->regex(['GET', 'POST'], '#^/courses/([a-z0-9][a-z0-9-]{0,160})$#', static function (array $matches) use ($service): void {
+        $svc = $service();
+        $course = $svc->findCourseBySlug((string) ($matches[1] ?? ''));
+        if ($course === null) {
+            http_response_code(404);
+            View::renderPublic('not-found', ['locale' => UiLocale::detect()]);
+            return;
+        }
+        $enrollSuccess = null;
+        $enrollError = null;
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            Security::verifyCsrf();
+            try {
+                $svc->enroll((int) $course['id'], (string) ($_POST['student_name'] ?? ''), (string) ($_POST['student_email'] ?? ''));
+                $enrollSuccess = 'ثبت‌نام شما در دوره «' . $course['title'] . '» با موفقیت انجام شد.';
+            } catch (\Throwable $e) {
+                $enrollError = $e->getMessage();
+            }
+        }
+        $reviewsHtml = \VazinCMS\BlockRegistry::has('vazin-comments/reviews')
+            ? \VazinCMS\BlockRegistry::render('vazin-comments/reviews', ['target_type' => 'course', 'target_id' => (int) $course['id']])
+            : '';
+        View::renderPublic('course-single', [
+            'locale' => UiLocale::detect(),
+            'meta' => ['title' => $course['title'] . ' | آموزشگاه', 'description' => (string) $course['summary']],
+            'course' => $course,
+            'lessons' => $svc->listLessons((int) $course['id']),
+            'enrollSuccess' => $enrollSuccess,
+            'enrollError' => $enrollError,
+            'reviewsHtml' => $reviewsHtml,
+        ]);
     });
 
     $module->api('GET', 'courses', static fn(array $input, array $query): array => [

@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "key": "vazin-kb",
+  "type": "module",
+  "name": "پایگاه دانش و مرکز راهنما (Knowledge Base)",
+  "version": "12.0.0",
+  "description": "مرکز مستندات، راهنمای مشتریان، دسته‌بندی مقالات آموزشی، جست‌وجوی آنی و رای‌گیری مفید بودن مقاله.",
+  "author": "Vazin Online",
+  "category": "content",
+  "requires": {
+    "php": ">=8.2.0",
+    "vazincms": ">=11.0.0",
+    "extensions": {}
+  },
+  "permissions": [
+    "db:isolated",
+    "routes:public",
+    "routes:admin",
+    "routes:api",
+    "blocks:register"
+  ],
+  "site_scoped": true,
+  "admin_navigation": [
+    {
+      "label": "پایگاه دانش (KB)",
+      "path": "/admin/kb",
+      "order": 35
+    }
+  ],
+  "bootstrap": "bootstrap.php",
+  "default_status": "active",
+  "protected": false
+}

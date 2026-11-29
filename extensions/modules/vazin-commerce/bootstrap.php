@@ -37,9 +37,50 @@ return static function (ModuleContext $module): void {
                 . '<p>' . $esc((string) $p['summary']) . '</p>'
                 . '<div class="vz-product-meta"><strong>' . number_format((float) $p['price']) . ' ' . $esc((string) $p['currency']) . '</strong>'
                 . '<span>' . $badge . '</span></div>'
-                . '<a href="/shop?product=' . (int) $p['id'] . '">خرید آنلاین</a></article>';
+                . '<a href="/shop/' . $esc((string) $p['slug']) . '">مشاهده و خرید آنلاین</a></article>';
         }
         return $html . '</div></section>';
+    });
+
+    $module->regex(['GET', 'POST'], '#^/shop/([a-z0-9][a-z0-9-]{0,160})$#', static function (array $matches) use ($service): void {
+        $svc = $service();
+        $product = $svc->findProductBySlug((string) ($matches[1] ?? ''));
+        if ($product === null) {
+            http_response_code(404);
+            View::renderPublic('not-found', ['locale' => UiLocale::detect()]);
+            return;
+        }
+        $orderReceipt = null;
+        $checkoutError = null;
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            Security::verifyCsrf();
+            try {
+                $orderReceipt = $svc->checkout(
+                    [['product_id' => (int) $product['id'], 'qty' => max(1, (int) ($_POST['qty'] ?? 1))]],
+                    [
+                        'name' => (string) ($_POST['name'] ?? ''),
+                        'email' => (string) ($_POST['email'] ?? ''),
+                        'phone' => (string) ($_POST['phone'] ?? ''),
+                        'address' => (string) ($_POST['address'] ?? ''),
+                        'coupon_code' => (string) ($_POST['coupon_code'] ?? ''),
+                    ]
+                );
+            } catch (\Throwable $e) {
+                $checkoutError = $e->getMessage();
+            }
+        }
+        $reviewsHtml = \VazinCMS\BlockRegistry::has('vazin-comments/reviews')
+            ? \VazinCMS\BlockRegistry::render('vazin-comments/reviews', ['target_type' => 'product', 'target_id' => (int) $product['id']])
+            : '';
+        View::renderPublic('product-single', [
+            'locale' => UiLocale::detect(),
+            'meta' => ['title' => $product['title'] . ' | فروشگاه', 'description' => (string) $product['summary']],
+            'product' => $product,
+            'related' => array_slice($svc->listProducts(true, 4), 0, 3),
+            'orderReceipt' => $orderReceipt,
+            'checkoutError' => $checkoutError,
+            'reviewsHtml' => $reviewsHtml,
+        ]);
     });
 
     $module->api('GET', 'products', static fn(array $input, array $query): array => [

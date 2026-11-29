@@ -13,6 +13,7 @@ final class ExtensionManifest
     public const CATEGORIES = [
         'general', 'seo', 'commerce', 'lms', 'booking', 'forms',
         'publishing', 'security', 'integration', 'theme', 'migration',
+        'content', 'design', 'marketing', 'analytics', 'community',
     ];
     private const KEYS_V1 = [
         'schema', 'key', 'type', 'name', 'version', 'description', 'author',

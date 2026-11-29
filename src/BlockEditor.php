@@ -11,7 +11,30 @@ final class BlockEditor
         'paragraph', 'heading', 'list', 'image', 'gallery',
         'button', 'embed', 'code', 'columns', 'reusable',
         'hero', 'features', 'pricing', 'faq', 'testimonial', 'cta', 'stats', 'callout',
+        'quote', 'table', 'accordion', 'tabs', 'video', 'divider', 'spacer', 'shortcode', 'toc',
     ];
+
+    /**
+     * @return list<string>
+     */
+    public static function supportedTypes(): array
+    {
+        return self::TYPES;
+    }
+
+    public static function hasStructuredBlocks(array $doc): bool
+    {
+        foreach ($doc['blocks'] ?? [] as $block) {
+            if (!is_array($block)) {
+                continue;
+            }
+            $type = (string) ($block['type'] ?? '');
+            if ($type !== '' && $type !== 'paragraph') {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static function decode(string $json): array
     {
@@ -32,11 +55,35 @@ final class BlockEditor
 
     public static function render(array $doc): string
     {
-        $out = '';
-        foreach ($doc['blocks'] ?? [] as $block) {
-            if (is_array($block)) {
-                $out .= self::renderBlock($block);
+        $blocks = is_array($doc['blocks'] ?? null) ? $doc['blocks'] : [];
+        $hasToc = false;
+        $headings = [];
+        foreach ($blocks as $idx => $b) {
+            if (!is_array($b)) continue;
+            if (($b['type'] ?? '') === 'toc') {
+                $hasToc = true;
+            } elseif (($b['type'] ?? '') === 'heading' && trim((string) ($b['data']['text'] ?? '')) !== '') {
+                $headings[$idx] = [
+                    'id' => 'sec-' . ($idx + 1),
+                    'level' => max(2, min(6, (int) ($b['data']['level'] ?? 2))),
+                    'text' => (string) $b['data']['text'],
+                ];
             }
+        }
+
+        $out = '';
+        foreach ($blocks as $idx => $block) {
+            if (!is_array($block)) continue;
+            if (($block['type'] ?? '') === 'toc') {
+                $out .= self::renderToc($block['data'] ?? [], array_values($headings));
+                continue;
+            }
+            if ($hasToc && ($block['type'] ?? '') === 'heading' && isset($headings[$idx])) {
+                $lvl = $headings[$idx]['level'];
+                $out .= '<h' . $lvl . ' id="' . $headings[$idx]['id'] . '">' . self::esc($headings[$idx]['text']) . '</h' . $lvl . '>';
+                continue;
+            }
+            $out .= self::renderBlock($block);
         }
         return class_exists(ExtensionRuntime::class)
             ? ExtensionRuntime::filter('content.blocks_html', $out, ['document' => $doc])
@@ -61,7 +108,7 @@ final class BlockEditor
         }
         $type = $block['type'];
         if (!in_array($type, self::TYPES, true)) {
-            if (str_contains($type, '/') && BlockRegistry::has($type)) {
+            if (str_contains($type, '/') && class_exists(BlockRegistry::class) && BlockRegistry::has($type)) {
                 BlockRegistry::validateData($type, $block['data']);
                 return;
             }
@@ -102,7 +149,7 @@ final class BlockEditor
     {
         $t = (string) ($b['type'] ?? '');
         $d = is_array($b['data'] ?? null) ? $b['data'] : [];
-        if (!in_array($t, self::TYPES, true) && str_contains($t, '/')) {
+        if (!in_array($t, self::TYPES, true) && str_contains($t, '/') && class_exists(BlockRegistry::class)) {
             return BlockRegistry::render($t, $d);
         }
         return match ($t) {
@@ -113,7 +160,8 @@ final class BlockEditor
             'gallery'     => self::renderGallery($d),
             'button'      => self::renderButton($d),
             'embed'       => self::renderEmbed($d),
-            'code'        => '<pre><code>' . self::esc((string) ($d['code'] ?? '')) . '</code></pre>',
+            'video'       => class_exists(OEmbedService::class) ? OEmbedService::render((string) ($d['url'] ?? ''), (string) ($d['caption'] ?? '')) : self::renderEmbed($d),
+            'code'        => '<pre class="cms-code"><code>' . self::esc((string) ($d['code'] ?? '')) . '</code></pre>',
             'columns'     => self::renderColumns($d),
             'reusable'    => '<div data-reusable="' . self::esc((string) ($d['key'] ?? '')) . '"></div>',
             'hero'        => self::renderHero($d),
@@ -124,8 +172,75 @@ final class BlockEditor
             'cta'         => self::renderCta($d),
             'stats'       => self::renderStats($d),
             'callout'     => '<aside class="cms-callout cms-callout--' . self::esc((string) ($d['tone'] ?? 'info')) . '"><strong>' . self::esc((string) ($d['title'] ?? '')) . '</strong><p>' . self::esc((string) ($d['text'] ?? '')) . '</p></aside>',
+            'quote'       => self::renderQuote($d),
+            'table'       => self::renderTable($d),
+            'accordion'   => self::renderFaq($d),
+            'tabs'        => self::renderTabs($d),
+            'divider'     => '<hr class="cms-divider">',
+            'spacer'      => '<div class="cms-spacer" style="height:' . max(8, min(200, (int) ($d['height'] ?? 32))) . 'px" aria-hidden="true"></div>',
+            'shortcode'   => class_exists(ShortcodeRegistry::class) ? ShortcodeRegistry::process((string) ($d['code'] ?? '')) : '',
             default       => '',
         };
+    }
+
+    /**
+     * @param list<array{id:string,level:int,text:string}> $headings
+     */
+    private static function renderToc(array $d, array $headings): string
+    {
+        if ($headings === []) return '';
+        $title = trim((string) ($d['title'] ?? 'فهرست مطالب'));
+        $out = '<nav class="cms-toc" aria-label="' . self::esc($title) . '"><strong>' . self::esc($title) . '</strong><ul>';
+        foreach ($headings as $h) {
+            $out .= '<li class="cms-toc-l' . $h['level'] . '"><a href="#' . self::esc($h['id']) . '">' . self::esc($h['text']) . '</a></li>';
+        }
+        return $out . '</ul></nav>';
+    }
+
+    private static function renderQuote(array $d): string
+    {
+        $text = self::esc((string) ($d['text'] ?? $d['quote'] ?? ''));
+        $cite = trim((string) ($d['cite'] ?? $d['author'] ?? ''));
+        return '<blockquote class="cms-quote"><p>' . $text . '</p>' . ($cite !== '' ? '<cite>— ' . self::esc($cite) . '</cite>' : '') . '</blockquote>';
+    }
+
+    private static function renderTable(array $d): string
+    {
+        $rows = is_array($d['rows'] ?? null) ? $d['rows'] : [];
+        if ($rows === [] && is_string($d['csv'] ?? null)) {
+            foreach (preg_split('/\R/u', trim($d['csv'])) ?: [] as $line) {
+                if (trim($line) !== '') $rows[] = array_map('trim', explode('|', $line));
+            }
+        }
+        if ($rows === []) return '';
+        $out = '<div class="cms-table-wrap"><table class="cms-data-table">';
+        foreach (array_slice($rows, 0, 100) as $rIdx => $cols) {
+            if (!is_array($cols)) continue;
+            $tag = $rIdx === 0 ? 'th' : 'td';
+            if ($rIdx === 0) $out .= '<thead>';
+            if ($rIdx === 1) $out .= '<tbody>';
+            $out .= '<tr>';
+            foreach (array_slice($cols, 0, 16) as $cell) {
+                $out .= '<' . $tag . '>' . self::esc((string) $cell) . '</' . $tag . '>';
+            }
+            $out .= '</tr>';
+            if ($rIdx === 0) $out .= '</thead>';
+        }
+        if (count($rows) > 1) $out .= '</tbody>';
+        return $out . '</table></div>';
+    }
+
+    private static function renderTabs(array $d): string
+    {
+        $items = is_array($d['items'] ?? null) ? array_slice($d['items'], 0, 12) : [];
+        if ($items === []) return '';
+        $out = '<div class="cms-tabs">';
+        foreach ($items as $idx => $tab) {
+            if (!is_array($tab)) continue;
+            $open = $idx === 0 ? ' open' : '';
+            $out .= '<details class="cms-tab-panel"' . $open . '><summary>' . self::esc((string) ($tab['title'] ?? ('تب ' . ($idx + 1)))) . '</summary><div class="cms-tab-body"><p>' . nl2br(self::esc((string) ($tab['content'] ?? ''))) . '</p></div></details>';
+        }
+        return $out . '</div>';
     }
 
     private static function renderList(array $d): string

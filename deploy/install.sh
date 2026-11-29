@@ -5,7 +5,7 @@ umask 077
 
 [[ $EUID -eq 0 ]] || { echo 'Run as root.' >&2; exit 1; }
 SOURCE="$(cd "$(dirname "$0")/.." && pwd -P)"
-NEW_VERSION='11.1.0'
+NEW_VERSION='12.0.0'
 OLD_VERSION='10.30.2'
 STATE_BASE='/var/lib/vazincms-deploy'
 RUNTIME_BASE='/var/lib/vazincms-runtime'

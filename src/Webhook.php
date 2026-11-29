@@ -5,7 +5,7 @@ use RuntimeException;
 
 final class Webhook
 {
-    public static function events():array{return ['webhook.test','customer.created','invoice.created','invoice.paid','payment.confirmed','service.activated','service.expiring','service.expired','wallet.credited','wallet.debited'];}
+    public static function events():array{return ['webhook.test','content.saved','commerce.order_created','lms.enrolled','booking.created','forms.submitted','comments.submitted','customer.created','invoice.created','invoice.paid','payment.confirmed','service.activated','service.expiring','service.expired','wallet.credited','wallet.debited'];}
     public static function validateUrl(string $url):void
     {
         $parts=parse_url($url);if(!$parts||($parts['scheme']??'')!=='https'||empty($parts['host'])||isset($parts['user'])||isset($parts['pass']))throw new RuntimeException('نشانی Webhook باید HTTPS عمومی و معتبر باشد.');

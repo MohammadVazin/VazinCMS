@@ -5,30 +5,52 @@ use VazinCMS\Security;
 $workspacePath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/admin'), PHP_URL_PATH) ?: '/admin');
 $workspaceType = in_array((string)($_GET['type']??'all'),['page','post'],true)?(string)$_GET['type']:'all';
 $workspaceAdmin = in_array((string)($currentUser['role'] ?? ''), ['owner','admin'], true);
+$editorialRole = '';
+if (is_array($currentUser) && class_exists(\VazinCMS\RoleManager::class)) {
+    try { $editorialRole = \VazinCMS\RoleManager::effectiveRole(\VazinCMS\Database::connection(), $currentUser); } catch (\Throwable) {}
+}
 $workspaceMenu = $workspaceAdmin ? [
     'فضای کار' => [
         ['/admin', 'پیشخوان', '◫'],
+        ['/admin/site-health', 'سلامت سایت و کش', '⚡'],
     ],
-    'محتوا' => [
+    'محتوا و رسانه' => [
         ['/admin/pages?type=all', 'همه محتوا', '☰'],
         ['/admin/pages?type=page', 'صفحه‌ها', '▤'],
         ['/admin/pages?type=post', 'نوشته‌ها', '▤'],
+        ['/admin/taxonomies', 'دسته‌بندی‌ها و برچسب‌ها', '🏷'],
         ['/admin/content-types', 'انواع محتوا و فیلدها', '⊞'],
         ['/admin/media', 'کتابخانه رسانه', '▧'],
-        ['/admin/menus', 'فهرست‌ها', '☷'],
         ['/admin/revisions', 'تاریخچه و نسخه‌ها', '◷'],
     ],
-    'مدیریت' => [
-        ['/admin/extensions', 'قالب‌ها و ماژول‌ها', '◇'],
-        ['/admin/blueprints', 'کیت‌های آماده سایت', '✦'],
+    'ظاهر و صفحه‌ساز' => [
+        ['/admin/customizer', 'سفارشی‌ساز زنده ظاهر', '🎨'],
+        ['/admin/menus', 'فهرست‌ها و منوها', '☷'],
+        ['/admin/widgets', 'ابزارک‌ها و سایدبارها', '◫'],
         ['/admin/design', 'طراحی سایت', '◧'],
         ['/admin/template-builder', 'قالب‌ساز', '▦'],
         ['/admin/layouts', 'طراحی صفحه و آرشیو', '▤'],
+    ],
+    'افزونه‌ها، سئو و ابزارها' => [
+        ['/admin/marketplace', 'مارکت‌پلیس افزونه‌ها', '✦'],
+        ['/admin/extensions', 'قالب‌ها و ماژول‌ها', '◇'],
+        ['/admin/blueprints', 'کیت‌های آماده سایت', '★'],
+        ['/admin/redirects', 'تغییرمسیرها (301/302)', '↪'],
+        ['/admin/users', 'کاربران و نقش‌ها', '👤'],
+        ['/admin/webhooks', 'وب‌هوک‌ها و اتوماسیون', '⇄'],
+        ['/admin/backup', 'پشتیبان‌گیری پرتابل', '⬇'],
         ['/admin/settings', 'تنظیمات', '⚙'],
+    ],
+] : (in_array($editorialRole, ['editor','author','contributor'], true) ? [
+    'تحریریه و محتوا' => [
+        ['/admin', 'پیشخوان', '◫'],
+        ['/admin/pages?type=post', 'نوشته‌ها', '▤'],
+        ['/admin/taxonomies', 'دسته‌بندی‌ها و برچسب‌ها', '🏷'],
+        ['/admin/media', 'کتابخانه رسانه', '▧'],
     ],
 ] : ((string)($currentUser['role'] ?? '') === 'support' ? [
     'فضای کار' => [['/admin', 'پیشخوان پشتیبانی', '◫']],
-] : []);
+] : []));
 ?>
 <aside class="cms-sidebar" id="admin-navigation" aria-label="ناوبری مدیریت">
   <div class="cms-sidebar-top">
@@ -83,7 +105,7 @@ $workspaceMenu = $workspaceAdmin ? [
     <p class="cms-no-menu-results" data-cms-menu-empty hidden>موردی پیدا نشد.</p>
   </div>
   <div class="cms-sidebar-footer">
-    <div class="cms-sidebar-release"><span class="cms-release-dot" aria-hidden="true"></span><span>نسخه آزمایشی رابط مدیریت</span><small><?= Security::e((string)$appVersion) ?></small></div>
+    <div class="cms-sidebar-release"><span class="cms-release-dot" aria-hidden="true"></span><span>نسل ۱۲ هسته ماژولار</span><small><?= Security::e((string)$appVersion) ?></small></div>
     <a class="cms-external-link" href="/" target="_blank" rel="noopener noreferrer">مشاهده سایت <span aria-hidden="true">↗</span></a>
   </div>
 </aside>

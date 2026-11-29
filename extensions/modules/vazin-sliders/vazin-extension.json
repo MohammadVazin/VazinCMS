@@ -1,0 +1,32 @@
+{
+  "schema": 2,
+  "key": "vazin-sliders",
+  "type": "module",
+  "name": "اسلایدرساز و کاروسل واکنش‌گرا",
+  "version": "12.0.0",
+  "description": "طراحی اسلایدر قهرمان و کاروسل بنر فوق‌سبک، بدون وابستگی به jQuery و کاملاً دسترس‌پذیر با صفحه‌کلید.",
+  "author": "Vazin Online",
+  "category": "design",
+  "requires": {
+    "php": ">=8.2.0",
+    "vazincms": ">=11.0.0",
+    "extensions": {}
+  },
+  "permissions": [
+    "db:isolated",
+    "routes:admin",
+    "routes:api",
+    "blocks:register"
+  ],
+  "site_scoped": true,
+  "admin_navigation": [
+    {
+      "label": "اسلایدرها و بنرها",
+      "path": "/admin/sliders",
+      "order": 36
+    }
+  ],
+  "bootstrap": "bootstrap.php",
+  "default_status": "active",
+  "protected": false
+}
