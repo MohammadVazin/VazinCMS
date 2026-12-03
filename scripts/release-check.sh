@@ -14,7 +14,7 @@ php "$ROOT/scripts/generate-manifest.php" --check
 import json, sys
 m = json.load(open(sys.argv[1], encoding='utf-8'))
 version = sys.argv[2]
-assert m['schema'] == 1 and m['product'] == 'VazinCMS' and m['type'] == 'vazincms'
+assert m['schema'] == 2 and m['product'] == 'VazinCMS' and m['type'] == 'vazincms'
 assert m['version'] == version == '12.0.1'
 assert m['minimum_php'] == '8.2' and m['supports_fresh_install'] is True
 assert m['requires'] == {}
