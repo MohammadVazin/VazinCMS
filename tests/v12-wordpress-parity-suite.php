@@ -53,6 +53,8 @@ $assert = static function (bool $ok, string $label) use (&$checks): void {
 };
 
 $pdo = Database::connection();
+$restoreFile = $tmpDir . '/storage/portable-restore.sqlite';
+$pdo->exec('VACUUM INTO ' . $pdo->quote($restoreFile));
 $assert(Version::current() === '12.0.0', 'version_12_0_0');
 
 // 1. Verify all 10 Schema v2 modules auto-discovered & active on fresh install
@@ -182,7 +184,84 @@ $campSvc->createCampaign(['campaign_key' => 'spring', 'title' => 'جشنواره
 $assert(str_contains(\VazinCMS\BlockRegistry::render('vazin-campaigns/countdown', ['campaign_key' => 'spring']), 'SPRING30'), 'campaign_countdown_block');
 
 // 8. Portable Backup Export & Import Roundtrip
+$sourceRedirect = new \VazinCMS\SiteScopedContentRepository($pdo, 1);
+$sourceOwner = (int) $pdo->query("SELECT id FROM users WHERE role = 'owner' LIMIT 1")->fetchColumn();
+$pdo->prepare("INSERT OR IGNORE INTO cms_site_memberships(site_id, user_id, site_role) VALUES(1, ?, 'owner')")
+    ->execute([$sourceOwner]);
+$sourceRedirect->saveRedirect($sourceOwner, '/old-guide', '/fa/page/ai-guide', 301);
+(new \VazinCMS\SiteScopedContentWriter($pdo, 1))->saveSettings($sourceOwner, ['site_tagline' => 'Portable site tagline']);
+$pdo->prepare("INSERT INTO cms_settings(site_id, setting_key, setting_value) VALUES(1, 'fixture_password', 'never-portable')")
+    ->execute();
 $bundle = PortableBackupService::exportBundle($pdo, 1);
 $assert(($bundle['format'] ?? '') === 'vazincms-portable-backup/v1' && count($bundle['pages']) >= 2, 'portable_backup_export');
+$assert(!isset($bundle['settings']['fixture_password']), 'portable_settings_exclude_sensitive_keys');
+$restore = new PDO('sqlite:' . $restoreFile, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$restore->exec('PRAGMA foreign_keys=ON');
+$restoreOwner = (int) $restore->query("SELECT id FROM users WHERE role = 'owner' LIMIT 1")->fetchColumn();
+if (\VazinCMS\SiteScopeMode::active($restore)) {
+    $restore->prepare("INSERT OR IGNORE INTO cms_site_memberships(site_id, user_id, site_role) VALUES(1, ?, 'owner')")
+        ->execute([$restoreOwner]);
+}
+MenuService::saveItem($restore, ['label' => 'Existing item', 'url' => '/existing', 'locale' => 'en'], 1);
+TaxonomyService::saveTerm($restore, 1, ['taxonomy_key' => 'category', 'name' => 'Existing category']);
+$jsonFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
+$restored = PortableBackupService::importBundle($restore, 1, json_encode($bundle, $jsonFlags | JSON_PRETTY_PRINT), $restoreOwner);
+$assert($restored['pages'] >= 2 && $restored['menus'] >= 2 && $restored['widgets'] >= 1 && $restored['tags'] >= 3, 'portable_content_sections_restored');
+$restoredPost = $restore->query("SELECT id, status FROM cms_pages WHERE slug = 'ai-guide'")->fetch(PDO::FETCH_ASSOC);
+$assert($restoredPost['status'] === 'draft', 'portable_protected_page_restored_as_draft');
+$assert(count(TaxonomyService::objectTerms($restore, 1, 'page', (int) $restoredPost['id'], 'tag')) === 3, 'portable_page_tag_assignments_restored');
+$restoredChild = TaxonomyService::findTermBySlug($restore, 1, 'category', 'fa', 'ai');
+$restoredParent = TaxonomyService::findTermBySlug($restore, 1, 'category', 'fa', 'tech');
+$assert((int) $restoredChild['parent_id'] === (int) $restoredParent['id'] && (int) $restoredParent['id'] !== (int) $parentCat['id'], 'portable_taxonomy_parent_remapped');
+$restoredMenus = MenuService::tree($restore, 'fa', 'header', 1);
+$assert(array_filter($restoredMenus, static fn(array $row): bool => $row['children'] !== []) !== [], 'portable_menu_parent_remapped');
+$assert($restored['redirects'] === 1 && $restore->query("SELECT target_url FROM cms_redirects WHERE source_path = '/old-guide'")->fetchColumn() === '/fa/page/ai-guide', 'portable_redirect_restored');
+$assert($restore->query("SELECT setting_value FROM cms_settings WHERE setting_key = 'site_tagline'")->fetchColumn() === 'Portable site tagline', 'portable_public_setting_restored');
+$retry = PortableBackupService::importBundle($restore, 1, json_encode($bundle, $jsonFlags), $restoreOwner);
+$assert($retry['pages'] === 0 && $retry['menus'] === 0 && $retry['widgets'] === 0, 'portable_restore_retry_has_no_duplicates');
+
+$rejectBackup = static function (array $candidate) use ($restore, $restoreOwner, $jsonFlags): string {
+    try {
+        PortableBackupService::importBundle($restore, 1, json_encode($candidate, $jsonFlags), $restoreOwner);
+    } catch (InvalidArgumentException | RuntimeException $error) {
+        if ($error instanceof PDOException) {
+            throw $error;
+        }
+        return $error->getMessage();
+    }
+    throw new RuntimeException('Invalid portable backup was accepted.');
+};
+$tampered = $bundle;
+$tampered['widgets'][0]['title'] = 'Changed after export';
+$assert(str_contains($rejectBackup($tampered), 'هش'), 'portable_bundle_checksum_covers_widgets');
+
+$invalid = $bundle;
+$page = ['slug' => 'rollback-check', 'locale' => 'en', 'title' => 'Rollback check', 'status' => 'draft'];
+$invalid['pages'][] = $page;
+$invalid['redirects'][] = ['source_path' => '/rollback-check', 'target_url' => '/', 'status_code' => 999];
+$invalid['checksum_sha256'] = hash('sha256', json_encode($invalid['pages'], $jsonFlags));
+unset($invalid['bundle_sha256']);
+$invalid['bundle_sha256'] = hash('sha256', json_encode($invalid, $jsonFlags));
+$assert(in_array($rejectBackup($invalid), ['Invalid redirect status.', 'tenant_invalid_redirect'], true), 'portable_invalid_redirect_reported');
+$assert((int) $restore->query("SELECT COUNT(*) FROM cms_pages WHERE slug = 'rollback-check'")->fetchColumn() === 0, 'portable_invalid_redirect_rolls_back_pages');
+
+$legacy = ['format' => $bundle['format'], 'pages' => [array_replace($page, ['status' => 'published'])]];
+$legacy['checksum_sha256'] = hash('sha256', json_encode($legacy['pages'], $jsonFlags));
+PortableBackupService::importBundle($restore, 1, json_encode($legacy, $jsonFlags), $restoreOwner);
+$assert($restore->query("SELECT status FROM cms_pages WHERE slug = 'rollback-check'")->fetchColumn() === 'draft', 'portable_legacy_visibility_requires_review');
+$assert($restore->query("SELECT status FROM cms_pages WHERE slug = 'scheduled-news'")->fetchColumn() === 'published', 'portable_public_page_retains_visibility');
+
+if (\VazinCMS\SiteScopeMode::active($restore)) {
+    $restore->exec("INSERT INTO cms_sites (id, site_key, name, status) VALUES (2, 'other-test', 'Other test site', 'staging')");
+    MenuService::saveItem($restore, ['label' => 'Second site only', 'url' => '/second-site', 'locale' => 'en'], 2);
+    $other = PortableBackupService::exportBundle($restore, 2);
+    $assert($other['pages'] === [] && count($other['menus']) === 1 && $other['menus'][0]['label'] === 'Second site only', 'portable_export_respects_site_scope');
+    try {
+        PortableBackupService::importBundle($restore, 2, json_encode($legacy, $jsonFlags), $restoreOwner);
+        throw new RuntimeException('An owner of the first site restored into the second site.');
+    } catch (InvalidArgumentException $error) {
+        $assert(str_contains($error->getMessage(), 'همین سایت'), 'portable_restore_requires_target_site_membership');
+    }
+}
 
 echo "V12_WORDPRESS_PARITY_SUITE=PASS checks={$checks} all_generation_12_pillars_verified\n";
