@@ -34,7 +34,7 @@ try{
         }
     }
 }catch(\Throwable){}
-$moduleBlocks=class_exists(BlockRegistry::class)?BlockRegistry::all():[];
+$moduleBlocks=BlockRegistry::catalog();
 $patterns=class_exists(BlockPatternRegistry::class)?BlockPatternRegistry::all():[];
 $effectiveStatus=!empty($postMeta['editorial_state'])?(string)$postMeta['editorial_state']:(string)($edit['status']??'draft');
 ?>
