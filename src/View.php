@@ -7,10 +7,18 @@ final class View
     public static function render(string $name, array $data = []): void
     {
         try {
-            $currentUser=$name==='install'?null:Auth::user();
-            $brandDefault=is_array($currentUser)?self::configuredDefaultLocale():null;
-            UiLocale::boot($name==='install'?($data['setupUiLocale']??'en'):null,is_array($currentUser)?(string)($currentUser['identity_locale']??''):null,$brandDefault);
-            $customerBrand=$name==='install'?'VazinCMS':SiteBrand::name();$openAdvisoryCount=$currentUser?ContentAdvisoryService::openCount():0;extract($data, EXTR_SKIP);
+            if ($name === 'install') {
+                UiLocale::boot($data['setupUiLocale'] ?? 'en');
+                $currentUser = null;
+                $customerBrand = 'VazinCMS';
+                $openAdvisoryCount = 0;
+            } else {
+                $currentUser=Auth::user();
+                $brandDefault=is_array($currentUser)?self::configuredDefaultLocale():null;
+                UiLocale::boot(null,is_array($currentUser)?(string)($currentUser['identity_locale']??''):null,$brandDefault);
+                $customerBrand=SiteBrand::name();$openAdvisoryCount=$currentUser?ContentAdvisoryService::openCount():0;
+            }
+            extract($data, EXTR_SKIP);
             $root = dirname(__DIR__);$appVersion = Version::current();
             $scope=get_defined_vars();
             $html=LocalizedTemplate::render([$root.'/views/partials/head.php',$root.'/views/'.$name.'.php',$root.'/views/partials/foot.php'],$scope);
