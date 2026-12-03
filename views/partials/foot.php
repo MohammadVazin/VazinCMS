@@ -5,7 +5,7 @@
   </div>
 </div>
 <?php else: ?>
-<footer><?= VazinCMS\Security::e(VazinCMS\SiteBrand::name()) ?> · مدیریت سایت</footer>
+<footer><?= VazinCMS\Security::e($customerBrand ?? VazinCMS\SiteBrand::name()) ?> · مدیریت سایت</footer>
 <?php endif; ?>
 <script src="/assets/security-1061.js?v=<?=rawurlencode($appVersion)?>" defer></script>
 <script src="/assets/app-14.js?v=<?=rawurlencode($appVersion)?>" defer></script>

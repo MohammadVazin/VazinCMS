@@ -9,6 +9,21 @@ final class App{
   $method=strtoupper((string)($_SERVER['REQUEST_METHOD']??'GET'));
   $this->securityHeaders($path);
   try{
+   // Setup has no database yet. Keep every other dynamic route away from an
+   // uninitialized SQLite path so a public request cannot create the DB file.
+   if(StandaloneInstallation::webSetupPending()){
+     if($path==='/install'){(new InstallController())->handle();return;}
+     header('Cache-Control: no-store');
+     if($path==='/health'){
+       http_response_code(503);
+       header('Content-Type: application/json; charset=utf-8');
+       echo json_encode(['ok'=>false,'service'=>'VazinCMS','version'=>Version::current(),'state'=>'setup_required']);
+       return;
+     }
+     if(in_array($method,['GET','HEAD'],true)){header('Location: /install',true,302);return;}
+     http_response_code(503);
+     return;
+   }
    if($path==='/health'){$this->health();return;}
    $isolation=SiteIsolationGate::evaluate(Database::connection());
    if($isolation!=='ok'){SiteIsolationGate::reject($isolation,$path);return;}

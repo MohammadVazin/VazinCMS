@@ -1,4 +1,4 @@
-# VazinCMS v12.0.1
+# VazinCMS v12.0.2
 
 **Next-Generation Capability-Isolated, Module-Centric Content Management System**  
 *Engineered to outperform WordPress in security, speed, editorial power, visual editing, and modularity — suitable for every website.*
@@ -24,12 +24,16 @@
 
 ## Install a new site
 
+**Using a hosting file manager?** See the [browser installation guide](docs/INSTALL.md) or [راهنمای فارسی](docs/INSTALL-FA.md).
+
+### Terminal quick start
+
 Download the named **VazinCMS ZIP** and its SHA-256 file from [GitHub Releases](https://github.com/MohammadVazin/VazinCMS/releases/latest). Extract into a fresh directory. Standalone installation uses SQLite and runs as the site's own user with PHP 8.2+ and the `pdo_sqlite`, `mbstring`, `curl`, `openssl` and `simplexml` extensions.
 
 ```bash
-sha256sum -c VazinCMS-12.0.1.zip.sha256
-unzip VazinCMS-12.0.1.zip
-cd VazinCMS-12.0.1
+sha256sum -c VazinCMS-12.0.2.zip.sha256
+unzip VazinCMS-12.0.2.zip
+cd VazinCMS-12.0.2
 read -rs -p "New admin password: " CMS_SETUP_PASSWORD; printf '\n'
 printf '%s\n' "$CMS_SETUP_PASSWORD" | bash deploy/install.sh --standalone \
   --url=https://example.com --email=owner@example.com --site-name="My Site" --password-stdin

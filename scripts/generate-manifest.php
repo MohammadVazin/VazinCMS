@@ -71,7 +71,8 @@ function isExcludedReleasePath(string $relative): bool
     if ($relative === '.git' || str_starts_with($relative, '.git/')) {
         return true;
     }
-    if ($relative === '.env' || (str_starts_with($relative, '.env.') && $relative !== '.env.example')) {
+    if ($relative === '.env' || $relative === 'vazincms-setup.ini' ||
+        (str_starts_with($relative, '.env.') && $relative !== '.env.example')) {
         return true;
     }
     if ($relative === 'storage' || str_starts_with($relative, 'storage/')) {

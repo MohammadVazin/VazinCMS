@@ -2,6 +2,10 @@
 
 All notable changes to **VazinCMS** are documented in this file.
 
+## [12.0.2]
+
+- Added browser installation on PHP hosting with an owner-supplied setup key and shared SQLite provisioning.
+
 ## [12.0.1]
 
 - Added a standalone SQLite installer for the release ZIP that runs as the site user and creates the canonical host, local administrator and first page.

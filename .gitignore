@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+/vazincms-setup.ini
 storage/
 public/uploads/
 vendor/
