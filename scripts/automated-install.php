@@ -9,6 +9,7 @@ use VazinCMS\RuntimePaths;
 $name = (string) getenv('CMS_OWNER_NAME');
 $email = strtolower((string) getenv('CMS_OWNER_EMAIL'));
 $password = (string) getenv('CMS_OWNER_PASSWORD');
+$standaloneUrl = (string) getenv('CMS_STANDALONE_SITE_URL');
 
 if (mb_strlen($name) < 2 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 12) {
     throw new RuntimeException('Invalid CMS owner credentials');
@@ -39,12 +40,15 @@ try {
 
     $owner = $pdo->prepare(
         "INSERT INTO users(name,email,password_hash,role,status) VALUES(:name,:email,:password,'owner','active')"
+        . ($driver === 'pgsql' ? ' RETURNING id' : '')
     );
     $owner->execute([
         'name' => $name,
         'email' => $email,
         'password' => password_hash($password, PASSWORD_DEFAULT),
     ]);
+    $ownerId = (int) ($driver === 'pgsql' ? $owner->fetchColumn() : $pdo->lastInsertId());
+    $owner->closeCursor();
 
     $pdo->exec($initialVersionSql);
 
@@ -80,8 +84,30 @@ try {
         \VazinCMS\ExtensionManager::synchronize(true);
     }
 
+    if ($standaloneUrl !== '') {
+        $host = strtolower((string) parse_url($standaloneUrl, PHP_URL_HOST));
+        $locale = (string) getenv('CMS_STANDALONE_LOCALE');
+        $siteName = (string) getenv('CMS_STANDALONE_SITE_NAME');
+        $pdo->prepare("UPDATE cms_sites SET name = :name, default_locale = :locale WHERE id = 1")
+            ->execute(['name' => $siteName, 'locale' => $locale]);
+        $pdo->prepare("INSERT INTO cms_site_domains(site_id, domain, is_primary, verified_at)
+            VALUES (1, :host, 1, CURRENT_TIMESTAMP)")->execute(['host' => $host]);
+        $pdo->prepare("INSERT INTO cms_site_memberships(site_id, user_id, site_role)
+            VALUES (1, :owner, 'owner')")->execute(['owner' => $ownerId]);
+        (new \VazinCMS\SiteScopedContentWriter($pdo, 1))->saveSettings($ownerId, [
+            'site_name' => $siteName,
+            'default_locale' => $locale,
+        ]);
+        $pdo->prepare("INSERT INTO cms_pages(site_id, locale, slug, title, body, content_type, status,
+            editorial_state, is_home, author_id, published_at)
+            VALUES (1, :locale, 'home', :title, '', 'page', 'published', 'published', 1, :owner, CURRENT_TIMESTAMP)")
+            ->execute(['locale' => $locale, 'title' => $siteName, 'owner' => $ownerId]);
+    }
+
     $pdo->commit();
-    file_put_contents($lock, date(DATE_ATOM) . PHP_EOL, LOCK_EX);
+    if (file_put_contents($lock, date(DATE_ATOM) . PHP_EOL, LOCK_EX) === false) {
+        throw new RuntimeException('Unable to write the installation marker.');
+    }
     chmod($lock, 0640);
     echo "VazinCMS automated installation completed using {$driver}.\n";
 } catch (Throwable $e) {

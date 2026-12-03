@@ -3,9 +3,14 @@
 set -Eeuo pipefail
 umask 077
 
-[[ $EUID -eq 0 ]] || { echo 'Run as root.' >&2; exit 1; }
 SOURCE="$(cd "$(dirname "$0")/.." && pwd -P)"
-NEW_VERSION='12.0.0'
+if [[ ${1:-} == --standalone ]]; then
+  shift
+  exec php "$SOURCE/scripts/standalone-install.php" "$@"
+fi
+
+[[ $EUID -eq 0 ]] || { echo 'Managed upgrade requires root. For a fresh install use --standalone.' >&2; exit 1; }
+NEW_VERSION='12.0.1'
 OLD_VERSION='10.30.2'
 STATE_BASE='/var/lib/vazincms-deploy'
 RUNTIME_BASE='/var/lib/vazincms-runtime'
@@ -14,7 +19,6 @@ HELPER="$SOURCE/deploy/atomic_release.py"
 MANIFEST="$SOURCE/MANIFEST.sha256"
 SITE_ROOT="$(printenv INSTALL_DIR 2>/dev/null || true)"
 RECOVER_ONLY=0
-STANDALONE=0
 
 usage() {
   echo "Usage: $0 [--standalone] [--site-root <exact-managed-root>] [--recover-only]" >&2
@@ -22,10 +26,6 @@ usage() {
 
 while (($#)); do
   case "$1" in
-    --standalone)
-      STANDALONE=1
-      shift
-      ;;
     --site-root)
       (($# >= 2)) || { usage; exit 2; }
       SITE_ROOT="$2"
@@ -41,10 +41,6 @@ while (($#)); do
       ;;
   esac
 done
-
-if (( STANDALONE == 1 )); then
-  exec php "$SOURCE/scripts/automated-install.php"
-fi
 
 case "$SITE_ROOT" in
   /var/www/vazin-sites/travel-vazin-online)

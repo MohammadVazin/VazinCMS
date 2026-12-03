@@ -1,4 +1,4 @@
-# VazinCMS v12.0.0
+# VazinCMS v12.0.1
 
 **Next-Generation Capability-Isolated, Module-Centric Content Management System**  
 *Engineered to outperform WordPress in security, speed, editorial power, visual editing, and modularity — suitable for every website.*
@@ -22,25 +22,23 @@
 
 ---
 
-## 30-Second Quick Start
+## Install a new site
 
-### Option A: Zero-Config Local PHP (SQLite)
+Download the named **VazinCMS ZIP** and its SHA-256 file from [GitHub Releases](https://github.com/MohammadVazin/VazinCMS/releases/latest). Extract into a fresh directory. Standalone installation uses SQLite and runs as the site's own user with PHP 8.2+ and the `pdo_sqlite`, `mbstring`, `curl`, `openssl` and `simplexml` extensions.
+
 ```bash
-git clone https://github.com/MohammadVazin/VazinCMS.git
-cd VazinCMS
-cp .env.example .env
-
-# Install & apply a site blueprint (corporate | ecommerce | magazine | academy | booking | portfolio | blog)
-php bin/vazin install --name="Site Owner" --email="owner@example.com" --password="StrongPassword123!" --blueprint=ecommerce
-
-# Start local server
-php -S 127.0.0.1:8080 -t public
+sha256sum -c VazinCMS-12.0.1.zip.sha256
+unzip VazinCMS-12.0.1.zip
+cd VazinCMS-12.0.1
+read -rs -p "New admin password: " CMS_SETUP_PASSWORD; printf '\n'
+printf '%s\n' "$CMS_SETUP_PASSWORD" | bash deploy/install.sh --standalone \
+  --url=https://example.com --email=owner@example.com --site-name="My Site" --password-stdin
+unset CMS_SETUP_PASSWORD
 ```
 
-### Option B: Docker Compose
-```bash
-docker compose up -d --build
-```
+Set the web server's document root to `public/` inside the extracted site, route requests for non-files to `public/index.php`, and use the same site user for PHP and installation. Open `/login` with the email and password supplied during installation. For a local preview, install with `--url=http://127.0.0.1:8080` and run `php -S 127.0.0.1:8080 -t public`. The built-in PHP server is for local previews.
+
+The installer creates the local administrator, SQLite database, canonical host and first published page. It refuses to overwrite an existing site. Vazin ID and VazinPay are optional integrations. [راهنمای نصب فارسی](docs/INSTALL-FA.md)
 
 ---
 

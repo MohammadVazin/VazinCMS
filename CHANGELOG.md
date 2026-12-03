@@ -2,6 +2,11 @@
 
 All notable changes to **VazinCMS** are documented in this file.
 
+## [12.0.1]
+
+- Added a standalone SQLite installer for the release ZIP that runs as the site user and creates the canonical host, local administrator and first page.
+- Restored additional sections of portable backups and made import transactional.
+
 ## [12.0.0] - 2026-11-29
 
 ### Added
