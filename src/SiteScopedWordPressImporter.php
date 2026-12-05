@@ -61,8 +61,9 @@ final class SiteScopedWordPressImporter
             throw new RuntimeException('tenant_wxr_xml_invalid');
         }
         $namespace=$xml->getNamespaces(true);
-        if (empty($namespace['wp']) ||
-            !str_starts_with((string)$namespace['wp'],'http://wordpress.org/export/')) {
+        $wordpressNamespace = (string) ($namespace['wp'] ?? '');
+        if (!str_starts_with($wordpressNamespace, 'http://wordpress.org/export/') &&
+            !str_starts_with($wordpressNamespace, 'https://wordpress.org/export/')) {
             throw new RuntimeException('tenant_wxr_not_wordpress');
         }
         $fingerprint=hash('sha256',$xmlBytes."\0".$locale);
@@ -114,7 +115,7 @@ final class SiteScopedWordPressImporter
                 if ($stats['scanned']>self::MAX_ITEMS) {
                     throw new RuntimeException('tenant_wxr_item_limit');
                 }
-                $wp=$item->children((string)$namespace['wp']);
+                $wp=$item->children($wordpressNamespace);
                 $postId=trim((string)($wp->post_id??''));
                 $kind=trim((string)($wp->post_type??'post'));
                 if ($kind==='attachment') {

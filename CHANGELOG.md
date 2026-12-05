@@ -2,6 +2,11 @@
 
 All notable changes to **VazinCMS** are documented in this file.
 
+## [12.0.3]
+
+- Accept WordPress WXR exports that use the HTTPS WordPress namespace.
+- Identify when an import reports the result of a previous upload.
+
 ## [12.0.2]
 
 - Added browser installation on PHP hosting with an owner-supplied setup key and shared SQLite provisioning.

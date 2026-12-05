@@ -10,7 +10,7 @@ if [[ ${1:-} == --standalone ]]; then
 fi
 
 [[ $EUID -eq 0 ]] || { echo 'Managed upgrade requires root. For a fresh install use --standalone.' >&2; exit 1; }
-NEW_VERSION='12.0.2'
+NEW_VERSION='12.0.3'
 OLD_VERSION='10.30.2'
 STATE_BASE='/var/lib/vazincms-deploy'
 RUNTIME_BASE='/var/lib/vazincms-runtime'

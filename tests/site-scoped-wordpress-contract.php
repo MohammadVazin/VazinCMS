@@ -189,11 +189,16 @@ try {
     $check((int)$db->query('SELECT COUNT(*) FROM cms_site_import_jobs')->fetchColumn()===2,
            'failed validation created job');
 
+    $https = str_replace('http://wordpress.org/export/1.2/', 'https://wordpress.org/export/1.2/', $wxr);
+    $check(file_put_contents($path, $https) > 0, 'write HTTPS namespace fixture');
+    $official = SiteScopedWordPressImporter::importFile($db, $path, 1, 1, ['locale' => 'en']);
+    $check($official['created'] === 2 && $official['attachments_skipped'] === 1, 'HTTPS namespace rejected or parsed incorrectly');
+
     $db->exec('DROP TABLE cms_site_import_items');
     $denied(fn()=>SiteScopedWordPressImporter::importFile($db,$path,1,1),
             'tenant_wxr_ledger_schema_unavailable','unmigrated ledger');
     $check($db->query('PRAGMA foreign_keys')->fetchColumn()===1,'foreign keys disabled');
-    echo "SITE_SCOPED_WORDPRESS_WXR=PASS two_sites,draft_only,SEO,terms,attachments_skipped,replay,roles,DTD_denied\n";
+    echo "SITE_SCOPED_WORDPRESS_WXR=PASS two_sites,draft_only,SEO,terms,attachments_skipped,replay,roles,DTD_denied,https_namespace\n";
 } finally {
     @unlink($path);
 }
