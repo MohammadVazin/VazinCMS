@@ -1,24 +1,17 @@
 # VazinCMS v12.0.2
 
-**Next-Generation Capability-Isolated, Module-Centric Content Management System**  
-*Engineered to outperform WordPress in security, speed, editorial power, visual editing, and modularity — suitable for every website.*
+**An open-source CMS for multilingual publishing on your own hosting.** VazinCMS includes a visual block editor, built-in publishing roles, and a standalone PHP installation that creates its own SQLite database.
 
-[نسخهٔ فارسی در پایین صفحه](#-راهنمای-فارسی-vazincms-v11) · [Official Portal](https://cms.vazin.online) · [Module SDK v2](docs/MODULE-SDK-V2-FA.md) · [Security Policy](SECURITY.md)
+[Download 12.0.2 ZIP](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.2/VazinCMS-12.0.2.zip) · [SHA-256](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.2/VazinCMS-12.0.2.zip.sha256) · [Browser installation](docs/INSTALL.md) · [راهنمای نصب فارسی](docs/INSTALL-FA.md) · [Official website](https://cms.vazin.online)
 
 ---
 
-## Why VazinCMS v12 Beats WordPress
+## What you can do with VazinCMS
 
-| Capability | Legacy WordPress | VazinCMS v12 (Generation 12 Micro-Kernel) |
-| :--- | :--- | :--- |
-| **Plugin Security** | Any plugin has full root access to DB, `.env`, and `users` | **Capability-Based Schema v2 (`permissions`)** + isolated `mod_<key>_*` tables + Ed25519 sandbox |
-| **Crash Resilience** | One faulty plugin triggers a White Screen of Death | **Fault-Isolated Hook, Filter, Shortcode & Block Bus** — module exceptions never crash pages |
-| **Visual Block Studio** | Gutenberg requires heavy React bundles & fragmented block packs | **27 Native Blocks + Block Patterns + Module Blocks + Live Preview + TOC + Safe Shortcodes & oEmbed** |
-| **Taxonomies & Menus** | Custom taxonomies require code/plugins | **Built-in Hierarchical Categories, Tags, Custom Taxonomies, Multi-Location Menus & Dynamic Widgets** |
-| **Editorial & RBAC** | Needs User Role Editor & editorial workflow plugins | **6 Native Roles (`owner`, `admin`, `editor`, `author`, `contributor`, `subscriber`) + Scheduled Publishing + Password Gate** |
-| **Bundled Ecosystem** | Needs 20+ conflicting plugins (WooCommerce, LearnDash, Yoast, Elementor, WP Rocket, Redirection) | **16 Official Modules + 3 Themes + Live Customizer + 301 Redirects + Site Health + Portable JSON/WXR Backup** |
-| **Databases** | MySQL only | **SQLite** (zero-config instant start), **PostgreSQL**, and **MySQL/MariaDB** |
-| **Multi-Tenancy** | Fragile table-prefix Multisite | **Native `site_id` Isolation (`SiteScoped*`)** across Core & Schema v2 modules |
+- Build pages with blocks and patterns, preview edits, and organize content with menus, categories and tags.
+- Publish in multiple languages, including Persian and Arabic with right-to-left layouts.
+- Give editors and authors their own roles, review drafts, and schedule publication.
+- Build modules using the [Schema v2 SDK](docs/MODULE-SDK-V2-FA.md). See the [security policy](SECURITY.md) for private disclosure and supported versions.
 
 ---
 
@@ -57,29 +50,30 @@ The installer creates the local administrator, SQLite database, canonical host a
 - **`vazin-memberships`** — VIP subscription plans, time-bound member grants, and `vazin-memberships/paywall` gated content block.
 - **`seo`** — Sitemaps, Robots, Canonical/OpenGraph metadata, and SEO advisories.
 - **`publishing`** — Editorial workflows, scheduled publishing, and multi-channel syndication.
-- **`content-migration`** — One-click **WordPress WXR XML Importer** (migrates posts, pages, authors, terms, and media).
+- **`content-migration`** — Import supported posts and pages from WordPress WXR XML. Verify media, URL redirects, themes, and plugin data separately before moving a live site.
 
 ### Official Bundled Themes (`extensions/themes/`)
 - **`vazin-default`** — Clean, fast multilingual universal starter theme.
 - **`vazin-editorial`** — Typography-first theme built for news portals, magazines, and blogs.
 - **`vazin-storefront`** — Conversion-focused theme for e-commerce, academies, and SaaS sites.
 
-Scaffold your own Schema v2 module in 1 second:
+Scaffold a Schema v2 module.
 ```bash
 php bin/vazin module:make my-directory --name="Business Directory"
 ```
 
 ---
 
-## راهنمای فارسی VazinCMS v11
+## راهنمای فارسی VazinCMS
 
-**VazinCMS نسخه ۱۱** یک سیستم مدیریت محتوای نسل جدید، ۱۰۰٪ **ماژول‌محور**، فوق‌سریع و مبتنی بر معماری **میکروکرنل (Open Core)** است که برای غلبه بر ضعف‌های امنیتی و سرعتی وردپرس طراحی شده و برای **تمام انواع وب‌سایت‌ها** آماده است.
+**وزین سی‌ام‌اس** سیستم مدیریت محتوای متن‌باز برای انتشار چندزبانه با ویرایشگر بلوکی و نصب مستقل روی هاست سازگار با PHP و SQLite است. [راهنمای نصب فارسی](docs/INSTALL-FA.md)
 
-### ویژگی‌های کلیدی نسخه ۱۱
-- **معماری ماژول‌محور مبتنی بر مجوز (Schema v2):** هر ماژول در `vazin-extension.json` دقیقاً مجوزهای موردنیاز خود (`db:isolated`, `blocks:register`, `routes:api`, `http:outbound` و ...) را اعلام می‌کند و تنها به جداول ایزوله خودش (`mod_<key>_*`) دسترسی دارد.
-- **پایداری ضدکرش (Fault Isolation):** خطا در یک ماژول یا بلوک هرگز باعث سفید شدن یا از کار افتادن کل سایت نمی‌شود.
-- **۷ کیت آماده راه‌اندازی (Site Blueprints):** راه‌اندازی یک‌کلیکی سایت‌های **شرکتی**، **فروشگاهی**، **خبری/مجله‌ای**، **آموزشگاه آنلاین (LMS)**، **نوبت‌دهی و رزرواسیون**، **نمونه‌کار/پورتفولیو** و **وبلاگ**.
-- **امکانات بومی در هسته:** صفحه‌ساز و قالب‌ساز بصری، چندزبانگی کامل (فارسی، انگلیسی، عربی، روسی و ...)، موتور انواع محتوا و فیلدهای پویا (جایگزین بومی ACF/CPT)، کش فوق‌سریع صفحات، Headless REST API و ابزار مهاجرت مستقیم از وردپرس.
+### امکانات
+
+- ویرایشگر بلوکی، الگوهای صفحه، پیش‌نمایش، منو، دسته و برچسب.
+- انتشار محتوای چندزبانه با چیدمان راست‌به‌چپ برای فارسی و عربی.
+- نقش‌های تحریریه، بازبینی پیش‌نویس و انتشار زمان‌بندی‌شده.
+- ورود برگه‌ها و نوشته‌های پشتیبانی‌شده از فایل WXR وردپرس. پیش از انتقال سایت، رسانه‌ها، نشانی‌ها، قالب و داده‌های افزونه‌ها را بررسی کنید.
 
 ### ابزار خط فرمان توسعه‌دهندگان (`bin/vazin`)
 ```bash

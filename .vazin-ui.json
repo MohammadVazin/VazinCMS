@@ -7,12 +7,15 @@
   "entrypoints": [
     "public/qa/ui/cms-corporate-fa.html",
     "public/qa/ui/content-migration-fa.html",
-    "public/qa/ui/cms-commerce-fa.html"
+    "public/qa/ui/cms-commerce-fa.html",
+    "docs/portal/page.php"
   ],
   "stylesheets": [
     "public/assets/theme-90.css",
     "public/assets/platform-1010.css",
-    "public/assets/admin-workspace-v1.css"
+    "public/assets/admin-workspace-v1.css",
+    "docs/portal/vazin-ui.css",
+    "docs/portal/portal.css"
   ],
   "font": {
     "family": "Vazirmatn",

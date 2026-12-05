@@ -1,0 +1,33 @@
+.shell {
+  width: min(100% - var(--v-ui-space-8), 68rem);
+  margin-inline: auto;
+}
+
+a { color: inherit; text-underline-offset: .2em; }
+.skip-link { position: absolute; inset-block-start: var(--v-ui-space-2); inset-inline-start: var(--v-ui-space-4); background: var(--v-ui-surface); padding: var(--v-ui-space-2) var(--v-ui-space-4); }
+.skip-link:not(:focus) { clip-path: inset(50%); }
+.header, .footer, .header nav, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-ui-space-3) var(--v-ui-space-6); }
+.header { justify-content: space-between; padding-block: var(--v-ui-space-4); border-block-end: 1px solid var(--v-ui-border); }
+.header a, .footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.brand { font-size: 1.35rem; font-weight: 850; text-decoration: none; }
+.header nav { column-gap: var(--v-ui-space-4); }
+.hero { padding-block: clamp(2.5rem, 8vw, 6rem) var(--v-ui-space-12); }
+.hero h1 { font-size: clamp(2.25rem, 6vw, 4.5rem); line-height: 1.2; margin: 0; max-width: 20ch; }
+[dir="rtl"] .hero h1 { line-height: 1.45; max-width: 27ch; }
+.hero p { font-size: clamp(1.05rem, 2.2vw, 1.3rem); max-width: 58ch; }
+.actions { margin-block: var(--v-ui-space-6); }
+.button { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; border: 1px solid var(--v-ui-border); border-radius: var(--v-ui-radius-md); padding: var(--v-ui-space-2) var(--v-ui-space-4); background: var(--v-ui-surface); font-weight: 650; text-decoration: none; }
+.primary { background: var(--v-ui-primary); color: #fff; border-color: var(--v-ui-primary); }
+.button:hover { text-decoration: underline; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--v-ui-space-4); }
+.features article, .download { background: var(--v-ui-surface); border: 1px solid var(--v-ui-border); border-radius: var(--v-ui-radius-lg); padding: clamp(1rem, 3vw, 2rem); }
+h2 { font-size: clamp(1.2rem, 2vw, 1.5rem); margin-block: 0 var(--v-ui-space-2); }
+.features p { margin: 0; }
+.download { margin-block: var(--v-ui-space-8) var(--v-ui-space-12); }
+.download p { max-width: 72ch; }
+.footer { padding-block: var(--v-ui-space-4); border-block-start: 1px solid var(--v-ui-border); }
+bdi, [lang="en"][dir="ltr"], [lang="fa"][dir="rtl"] { unicode-bidi: isolate; }
+
+@media (prefers-color-scheme: dark) {
+  :focus-visible { outline-color: var(--v-ui-accent); }
+}

@@ -1,0 +1,57 @@
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/assets/Vazirmatn.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --v-ui-font: "Vazirmatn", "Segoe UI", Tahoma, Arial, sans-serif;
+  --v-ui-code-font: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --v-ui-bg: #f4f7fb;
+  --v-ui-surface: #ffffff;
+  --v-ui-text: #102038;
+  --v-ui-muted: #64748b;
+  --v-ui-border: #dbe4ef;
+  --v-ui-primary: #2563eb;
+  --v-ui-accent: #14b8a6;
+  --v-ui-success: #168a66;
+  --v-ui-warning: #b76d00;
+  --v-ui-danger: #b42318;
+  --v-ui-shadow: 0 16px 42px rgba(15, 32, 56, 0.10);
+  --v-ui-space-1: 4px;
+  --v-ui-space-2: 8px;
+  --v-ui-space-3: 12px;
+  --v-ui-space-4: 16px;
+  --v-ui-space-6: 24px;
+  --v-ui-space-8: 32px;
+  --v-ui-space-12: 48px;
+  --v-ui-space-16: 64px;
+  --v-ui-radius-sm: 8px;
+  --v-ui-radius-md: 12px;
+  --v-ui-radius-lg: 18px;
+  --v-ui-radius-xl: 24px;
+}
+
+* { box-sizing: border-box; }
+html, body { font-family: var(--v-ui-font); }
+body { margin: 0; background: var(--v-ui-bg); color: var(--v-ui-text); line-height: 1.75; }
+button, input, select, textarea { font: inherit; }
+code, pre, kbd, samp { font-family: var(--v-ui-code-font); direction: ltr; unicode-bidi: isolate; }
+:focus-visible { outline: 3px solid var(--v-ui-primary); outline-offset: 3px; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --v-ui-bg: #07101d;
+    --v-ui-surface: #102039;
+    --v-ui-text: #f5f8fc;
+    --v-ui-muted: #aab8ca;
+    --v-ui-border: rgba(163, 188, 220, 0.20);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
