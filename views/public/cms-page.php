@@ -32,17 +32,18 @@ $lang=$locale??'fa';
 <?php endif;?>
 <?php
 $structuredHtml=null;
+$wordpressImport = ($page['source_provider'] ?? '') === 'wordpress';
 $blockJson=trim((string)($page['block_document']??''));
 if($blockJson!==''){
     try{
         $blockDoc=\VazinCMS\BlockEditor::decode($blockJson);
-        if(\VazinCMS\BlockEditor::hasStructuredBlocks($blockDoc)){
+        if(\VazinCMS\BlockEditor::hasStructuredBlocks($blockDoc) || ($wordpressImport && $blockDoc['blocks'] !== [])){
             $structuredHtml=\VazinCMS\BlockEditor::render($blockDoc);
         }
     }catch(\Throwable){$structuredHtml=null;}
 }
 $plainRendered=nl2br(Security::e((string)($page['body']??'')));
-if(class_exists(\VazinCMS\ShortcodeRegistry::class)){
+if(!$wordpressImport && $structuredHtml === null && class_exists(\VazinCMS\ShortcodeRegistry::class)){
     $plainRendered=\VazinCMS\ShortcodeRegistry::process($plainRendered,$lang);
 }
 ?>

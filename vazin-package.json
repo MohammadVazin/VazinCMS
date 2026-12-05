@@ -2,7 +2,7 @@
   "schema": 2,
   "product": "VazinCMS",
   "type": "vazincms",
-  "version": "12.0.3",
+  "version": "12.0.4",
   "minimum_php": "8.2",
   "entrypoint": "deploy/install.sh",
   "upgrade_only": false,
@@ -25,7 +25,8 @@
     "12.0.0",
     "12.0.1",
     "12.0.2",
-    "12.0.3"
+    "12.0.3",
+    "12.0.4"
   ],
   "release_channel": "stable",
   "risk_level": "low",
@@ -36,6 +37,7 @@
     "vazinpay": ">=21.4.1"
   },
   "release_notes": [
+    "12.0.4: convert supported WordPress markup to editable CMS blocks and keep imported shortcodes as text.",
     "12.0.3: accept standard WordPress WXR exports that use the HTTPS namespace and clarify repeated uploads.",
     "12.0.2: browser installation for PHP hosting with a private setup key and shared SQLite provisioning.",
     "12.0.1: standalone SQLite installation from the release ZIP, plus safer portable backup recovery.",

@@ -2,6 +2,11 @@
 
 All notable changes to **VazinCMS** are documented in this file.
 
+## [12.0.4]
+
+- Import WordPress paragraphs, headings, lists, quotes, code and separators as editable blocks when PHP DOM is available.
+- Render imported WordPress shortcodes as text unless an editor explicitly creates a VazinCMS shortcode block.
+
 ## [12.0.3]
 
 - Accept WordPress WXR exports that use the HTTPS WordPress namespace.

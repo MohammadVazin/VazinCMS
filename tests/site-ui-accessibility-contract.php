@@ -47,7 +47,7 @@ foreach($qaPages as $path){
 $portalPath = 'docs/portal/page.php';
 $must(in_array($portalPath, $policy['entrypoints'], true), 'project portal is missing from the UI policy');
 $renderPortal = static function(string $template, bool $fa): string {
-    $version = '12.0.3';
+    $version = '12.0.4';
     ob_start();
     require $template;
     return (string) ob_get_clean();

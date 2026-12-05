@@ -19,13 +19,13 @@
 
 ## مراحل نصب
 
-1. ZIP با نام نسخه و فایل SHA-256 آن را از [انتشار رسمی گیت‌هاب](https://github.com/MohammadVazin/VazinCMS/releases/latest) بگیرید. مقدار SHA-256 را با `sha256sum -c VazinCMS-12.0.3.zip.sha256` بررسی کنید.
+1. ZIP با نام نسخه و فایل SHA-256 آن را از [انتشار رسمی گیت‌هاب](https://github.com/MohammadVazin/VazinCMS/releases/latest) بگیرید. مقدار SHA-256 را با `sha256sum -c VazinCMS-12.0.4.zip.sha256` بررسی کنید.
 2. ZIP را در پوشه‌ای تازه باز کنید. دستور نصب مستقل را با کاربر همان سایت بزنید.
 3. ریشهٔ وب را روی زیرپوشهٔ `public/` بگذارید. درخواست‌هایی که فایل ندارند باید به `public/index.php` برسند. PHP را با همان کاربر سایت اجرا کنید تا بتواند در SQLite و پوشهٔ آپلود بنویسد.
 4. از مسیر `/login` با ایمیل و رمز مدیر وارد شوید و صفحهٔ عمومی را باز کنید.
 
 ```bash
-cd VazinCMS-12.0.3
+cd VazinCMS-12.0.4
 read -rs -p "New admin password: " CMS_SETUP_PASSWORD; printf '\n'
 printf '%s\n' "$CMS_SETUP_PASSWORD" | bash deploy/install.sh --standalone \
   --url=https://example.com --email=owner@example.com --site-name="سایت من" --locale=fa --password-stdin

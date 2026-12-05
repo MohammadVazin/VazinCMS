@@ -3,7 +3,7 @@ declare(strict_types=1);
 putenv('SESSION_SECURE=false');
 require dirname(__DIR__).'/src/bootstrap.php';
 
-use VazinCMS\{SiteScopedWordPressImporter,SiteScopeMode};
+use VazinCMS\{BlockEditor,SiteScopedWordPressImporter,SiteScopeMode};
 
 $check=static function(bool $ok,string $message):void {
     if (!$ok)throw new RuntimeException('WXR_TENANT_CONTRACT_FAIL: '.$message);
@@ -109,7 +109,13 @@ $wxr=<<<'XML'
    <title>Imported Alpha Story</title><link>https://source.example.test/blog/story</link>
    <wp:post_id>41</wp:post_id><wp:post_type>post</wp:post_type>
    <wp:status>publish</wp:status><wp:post_name>same-import-slug</wp:post_name>
-   <content:encoded><![CDATA[<p>Safe article</p><script>alert('never run')</script>]]></content:encoded>
+   <content:encoded><![CDATA[<!-- wp:heading --><h2>عنوان &amp; Heading</h2><!-- /wp:heading -->
+     <p>Safe <em>article</em></p><p>Second paragraph</p>
+     <div><ol><li>First</li><li>Second</li></ol></div>
+     <blockquote><p>Quoted text</p><cite>Book</cite></blockquote>
+     <pre><code>&lt;sample&gt;
+  example</code></pre><hr>
+     <script>alert('never run')</script><style>.discard { color: red; }</style>]]></content:encoded>
    <category domain="category" nicename="world">World News</category>
    <wp:postmeta><wp:meta_key>_yoast_wpseo_title</wp:meta_key>
       <wp:meta_value>SEO imported title</wp:meta_value></wp:postmeta>
@@ -140,7 +146,7 @@ try {
     $check(($a['replayed']??null)===false,'first import claimed replay');
     $firstId=(int)$a['job_id'];
     $query=$db->query("SELECT site_id,slug,title,body,status,robots_index,robots_follow,
-                       meta_title,source_provider,source_ref FROM cms_pages ORDER BY id LIMIT 1");
+                       meta_title,source_provider,source_ref,block_document FROM cms_pages ORDER BY id LIMIT 1");
     $page=$query->fetch(PDO::FETCH_ASSOC);
     $query->closeCursor();
     $check((int)$page['site_id']===1 && $page['slug']==='same-import-slug','page ownership');
@@ -149,6 +155,17 @@ try {
     $check($page['meta_title']==='SEO imported title','Yoast title not mapped');
     $check(!str_contains($page['body'],'<script>') &&
            str_contains($page['body'],'Safe article'),'unsafe HTML left executable');
+    if (class_exists(DOMDocument::class)) {
+        $blocks = BlockEditor::decode($page['block_document'])['blocks'];
+        $check(array_column($blocks, 'type') === ['heading', 'paragraph', 'paragraph', 'list', 'quote', 'code', 'divider'],
+            'WordPress block order and paragraphs were lost');
+        $check($blocks[0]['data'] === ['text' => 'عنوان & Heading', 'level' => 2], 'heading encoding or level');
+        $check($blocks[3]['data'] === ['ordered' => true, 'items' => ['First', 'Second']], 'ordered list');
+        $check($blocks[4]['data'] === ['text' => 'Quoted text', 'cite' => 'Book'], 'quote citation');
+        $check($blocks[5]['data']['code'] === "<sample>\n  example", 'preformatted code');
+        $check(!str_contains($page['body'], 'never run') && !str_contains($page['body'], '.discard'), 'non-content text was imported');
+        $check(str_contains($page['body'], "Safe article\n\nSecond paragraph"), 'plain-text body lost block boundaries');
+    }
     $check($db->query("SELECT COUNT(*) FROM cms_site_import_items")->fetchColumn()===2,
            'site A mappings missing');
     $check($db->query("SELECT COUNT(*) FROM cms_term_relationships")->fetchColumn()===1,

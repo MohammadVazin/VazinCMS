@@ -130,8 +130,7 @@ final class SiteScopedWordPressImporter
                 }
                 $seen[$postId]=true;
                 $content=$item->children((string)($namespace['content']??''));
-                $rawBody=(string)($content->encoded??'');
-                $text=mb_substr(trim(strip_tags($rawBody)),0,1_000_000);
+                $mappedBody = WordPressBlockMapper::convert((string) ($content->encoded ?? ''));
                 self::ensureContentType($pdo,$siteId,$kind);
                 $title=mb_substr(trim(strip_tags((string)$item->title)),0,255);
                 if ($title==='')$title='Imported '.$kind.' '.$postId;
@@ -146,7 +145,7 @@ final class SiteScopedWordPressImporter
                 $metaDesc=mb_substr(trim(strip_tags(
                     (string)($meta['_yoast_wpseo_metadesc']??'')
                 )),0,320);
-                $blocks=BlockEditor::encode(BlockEditor::legacy($text));
+                $blocks = BlockEditor::encode($mappedBody['document']);
                 $new=$pdo->prepare(
                     "INSERT INTO cms_pages(site_id,slug,locale,title,body,status,is_home," .
                     "author_id,meta_title,meta_description,featured_image,content_type," .
@@ -158,7 +157,7 @@ final class SiteScopedWordPressImporter
                 );
                 $new->execute([
                     'site'=>$siteId,'slug'=>$slug,'locale'=>$locale,
-                    'title'=>$title,'body'=>$text,'actor'=>$actorId,
+                    'title'=>$title,'body'=>$mappedBody['body'],'actor'=>$actorId,
                     'meta_title'=>$metaTitle,'meta_desc'=>$metaDesc,
                     'kind'=>$kind,'schema'=>$kind==='post'?'Article':'WebPage',
                     'blocks'=>$blocks,'source_id'=>$postId

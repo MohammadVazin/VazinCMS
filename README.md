@@ -1,8 +1,8 @@
-# VazinCMS v12.0.3
+# VazinCMS v12.0.4
 
 **An open-source CMS for multilingual publishing on your own hosting.** VazinCMS includes a visual block editor, built-in publishing roles, and a standalone PHP installation that creates its own SQLite database.
 
-[Download 12.0.3 ZIP](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.3/VazinCMS-12.0.3.zip) · [SHA-256](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.3/VazinCMS-12.0.3.zip.sha256) · [Browser installation](docs/INSTALL.md) · [راهنمای نصب فارسی](docs/INSTALL-FA.md) · [Official website](https://cms.vazin.online)
+[Download 12.0.4 ZIP](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.4/VazinCMS-12.0.4.zip) · [SHA-256](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.4/VazinCMS-12.0.4.zip.sha256) · [Browser installation](docs/INSTALL.md) · [راهنمای نصب فارسی](docs/INSTALL-FA.md) · [Official website](https://cms.vazin.online)
 
 ---
 
@@ -24,9 +24,9 @@
 Download the named **VazinCMS ZIP** and its SHA-256 file from [GitHub Releases](https://github.com/MohammadVazin/VazinCMS/releases/latest). Extract into a fresh directory. Standalone installation uses SQLite and runs as the site's own user with PHP 8.2+ and the `pdo_sqlite`, `mbstring`, `curl`, `openssl` and `simplexml` extensions.
 
 ```bash
-sha256sum -c VazinCMS-12.0.3.zip.sha256
-unzip VazinCMS-12.0.3.zip
-cd VazinCMS-12.0.3
+sha256sum -c VazinCMS-12.0.4.zip.sha256
+unzip VazinCMS-12.0.4.zip
+cd VazinCMS-12.0.4
 read -rs -p "New admin password: " CMS_SETUP_PASSWORD; printf '\n'
 printf '%s\n' "$CMS_SETUP_PASSWORD" | bash deploy/install.sh --standalone \
   --url=https://example.com --email=owner@example.com --site-name="My Site" --password-stdin
