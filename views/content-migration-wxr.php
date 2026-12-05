@@ -1,12 +1,27 @@
 <?php
 use VazinCMS\Security;
+use VazinCMS\UiLocale;
 $title='ورود امن وردپرس';
+$replayed = ($stats['replayed'] ?? false) === true;
+$replayMessage = match (UiLocale::locale()) {
+    'fa' => 'این فایل قبلاً وارد شده است. پیش‌نویس تازه‌ای ایجاد نشد.',
+    'ar' => 'سبق استيراد هذا الملف. لم تُنشأ أي مسودات جديدة.',
+    'ru' => 'Этот файл уже был импортирован. Новые черновики не созданы.',
+    default => 'This file was already imported. No new drafts were created.',
+};
+$replayHeading = match (UiLocale::locale()) {
+    'fa' => 'نتیجهٔ ورود قبلی',
+    'ar' => 'نتيجة الاستيراد السابق',
+    'ru' => 'Результат предыдущего импорта',
+    default => 'Previous import result',
+};
 ?>
 <section class="panel">
  <h1>واردکردن امن فایل WXR وردپرس</h1>
  <p>فایل خروجی وردپرس فقط در سایت جاری به <strong>پیش‌نویس</strong> تبدیل می‌شود. برای حفظ امنیت، پیوست‌ها از اینترنت دانلود نمی‌شوند، تغییر مسیر خودکار ساخته نمی‌شود و کدهای HTML و افزونه‌ها اجرا نمی‌شوند.</p>
  <?php if($error): ?><p class="alert error" role="alert"><?= Security::e((string)$error) ?></p><?php endif; ?>
- <?php if($message): ?><p class="alert success" role="status"><?= Security::e((string)$message) ?></p><?php endif; ?>
+ <?php if($replayed): ?><p role="status"><strong><?= Security::e($replayMessage) ?></strong></p>
+ <?php elseif($message): ?><p class="alert success" role="status"><?= Security::e((string)$message) ?></p><?php endif; ?>
  <form method="post" enctype="multipart/form-data" class="stack">
   <input type="hidden" name="_csrf" value="<?=Security::e(Security::csrf())?>">
   <input type="hidden" name="action" value="wordpress_wxr">
@@ -24,7 +39,7 @@ $title='ورود امن وردپرس';
 </section>
 <?php if(is_array($stats)): ?>
 <section class="panel">
- <h2>گزارش ورود</h2>
+ <h2><?= $replayed ? Security::e($replayHeading) : 'گزارش ورود' ?></h2>
  <dl>
   <dt>شماره عملیات</dt><dd><?= (int)$stats['job_id'] ?></dd>
   <dt>بررسی‌شده</dt><dd><?= (int)$stats['scanned'] ?></dd>

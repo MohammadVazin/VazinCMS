@@ -73,10 +73,12 @@ final class ContentMigrationController
                     'WXR وردپرس در سایت جاری به پیش‌نویس منتقل شد',
                     (int)$user['id'],
                     ['site_id'=>SiteContext::id(),'job_id'=>$stats['job_id'],
-                     'created'=>$stats['created'],'replayed'=>$stats['replayed']]);
-                $message=(int)$stats['created'].' پیش‌نویس ثبت شد؛ '.
-                    (int)$stats['attachments_skipped'].
-                    ' پیوست دانلود نشد. انتشار نیازمند تأیید مدیر است.';
+                     'created'=>$stats['replayed'] ? 0 : $stats['created'],'replayed'=>$stats['replayed']]);
+                if (!$stats['replayed']) {
+                    $message=(int)$stats['created'].' پیش‌نویس ثبت شد؛ '.
+                        (int)$stats['attachments_skipped'].
+                        ' پیوست دانلود نشد. انتشار نیازمند تأیید مدیر است.';
+                }
             } catch (\Throwable $e) {
                 $messageKey=$e->getMessage();
                 if ($messageKey==='tenant_wxr_ledger_schema_unavailable') {
