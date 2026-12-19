@@ -87,14 +87,14 @@ try {
         file_put_contents($release . '/vazin-package.json', json_encode($candidate, JSON_THROW_ON_ERROR));
         $rebuild();
     };
-    $meta['version'] = '12.0.7';
-    $meta['supported_current_manifests']['12.0.6'] = hash_file('sha256', $site . '/MANIFEST.sha256');
+    $meta['version'] = '12.0.8';
+    $meta['supported_current_manifests']['12.0.7'] = hash_file('sha256', $site . '/MANIFEST.sha256');
     $prepare($meta);
     $refuse('does not support');
-    $meta['supported_current_versions'][] = '12.0.6';
+    $meta['supported_current_versions'][] = '12.0.7';
     $prepare(array_replace($meta, ['version' => '12.1.0']));
     $refuse('does not support');
-    $prepare(array_replace($meta, ['supported_current_manifests' => ['12.0.6' => str_repeat('0', 64)]]));
+    $prepare(array_replace($meta, ['supported_current_manifests' => ['12.0.7' => str_repeat('0', 64)]]));
     $refuse('Unexpected release manifest');
     $schema = $release . '/database/schema-sqlite.sql';
     $original = file_get_contents($schema);
@@ -120,19 +120,19 @@ try {
     $check($hashes($site) === $before && !file_exists($state . '/pending.json'), 'failed check changed site');
     $GLOBALS['failFinalization'] = true;
     $refuse('simulated finalization failure');
-    $check(trim(file_get_contents($site . '/VERSION')) === '12.0.6' && $hashes($site) === $before
+    $check(trim(file_get_contents($site . '/VERSION')) === '12.0.7' && $hashes($site) === $before
         && !file_exists($state . '/pending.json'), 'automatic rollback');
     $result = StandaloneWebUpdate::apply($release, $site);
     $backup = $state . '/' . $result['snapshot'];
-    $check($result['version'] === '12.0.7' && trim(file_get_contents($site . '/VERSION')) === '12.0.7', 'target');
+    $check($result['version'] === '12.0.8' && trim(file_get_contents($site . '/VERSION')) === '12.0.8', 'target');
     $check((fileperms($site . '/public') & 0777) === 0755
         && (fileperms($site . '/public/index.php') & 0777) === 0644
         && (fileperms($site . '/.env') & 0077) === 0, 'public and private access modes');
-    $check(trim(file_get_contents($backup . '/VERSION')) === '12.0.6'
+    $check(trim(file_get_contents($backup . '/VERSION')) === '12.0.7'
         && $hashes($site) === $before && $hashes($backup) === $before, 'runtime snapshot');
     $check(is_file($backup . '.sha256') && !file_exists($state . '/pending.json'), 'journal finalized');
     $check(!StandaloneWebUpdate::enter($site), 'reader entered before the update request finished');
-    echo "STANDALONE_WEB_UPDATE=PASS 12.0.6_to_12.0.7,manifest,schema,local,requests,writer,rollback,backup,data\n";
+    echo "STANDALONE_WEB_UPDATE=PASS 12.0.7_to_12.0.8,manifest,schema,local,requests,writer,rollback,backup,data\n";
 } finally {
     if (is_dir($work) && !is_link($work) && dirname($work) === realpath(sys_get_temp_dir())
         && preg_match('/^cms-web-update-[a-f0-9]{16}$/D', basename($work))) {

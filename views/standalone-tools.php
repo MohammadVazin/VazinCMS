@@ -53,7 +53,7 @@ $headings = [
     <?php foreach ([
         'check' => $t('Check the installation', 'بررسی نصب'),
         'backup --offline' => $t('Save the entire site', 'ذخیرهٔ کل سایت'),
-        'upgrade --offline' => $t('Upgrade 12.0.4 or 12.0.5 to 12.0.6', 'ارتقای ۱۲٫۰٫۴ یا ۱۲٫۰٫۵ به ۱۲٫۰٫۶'),
+        'upgrade --offline' => $t('Upgrade 12.0.4, 12.0.5 or 12.0.6 to 12.0.7', 'ارتقای ۱۲٫۰٫۴، ۱۲٫۰٫۵ یا ۱۲٫۰٫۶ به ۱۲٫۰٫۷'),
         'rollback --snapshot=ID --offline' => $t('Roll back code and keep new data', 'بازگشت نسخه با حفظ داده‌های جدید'),
         'restore --snapshot=ID --offline' => $t('Replace the site with a full snapshot', 'جایگزینی کامل سایت از پشتیبان'),
     ] as $cmd => $label): ?>

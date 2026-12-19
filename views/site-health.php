@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use VazinCMS\Security;
+use VazinCMS\{Security, UiLocale};
 ?>
 <section class="admin-title">
   <div>
@@ -14,14 +14,14 @@ use VazinCMS\Security;
 <?php if (!empty($message)): ?><div class="alert success"><?= Security::e($message) ?></div><?php endif; ?>
 <?php if (!empty($error)): ?><div class="alert error"><?= Security::e($error) ?></div><?php endif; ?>
 
-<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1.25rem">
+<section class="cms-health-stats">
   <article class="card"><strong><?= (int)$counts['pages'] ?></strong><div class="muted">صفحه‌ها و نوشته‌ها</div></article>
   <article class="card"><strong><?= (int)$counts['media'] ?></strong><div class="muted">رسانه‌های کتابخانه</div></article>
   <article class="card"><strong><?= (int)$counts['modules'] ?></strong><div class="muted">ماژول‌های فعال</div></article>
   <article class="card"><strong><?= (int)$counts['users'] ?></strong><div class="muted">کاربران ثبت‌شده</div></article>
 </section>
 
-<div class="card" style="display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1.25rem">
+<div class="card cms-health-panel" style="display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1.25rem">
   <form method="post">
     <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
     <input type="hidden" name="action" value="flush_cache">
@@ -37,9 +37,9 @@ use VazinCMS\Security;
   <a class="button ghost" href="/feed.json" target="_blank">مشاهده JSON Feed ↗</a>
 </div>
 
-<div class="card">
+<div class="card cms-health-panel">
   <h2>گزارش ممیزی سلامت و امنیت سامانه</h2>
-  <table class="table">
+  <table class="table cms-health-table">
     <thead>
       <tr>
         <th>شاخص بررسی</th>
@@ -50,9 +50,9 @@ use VazinCMS\Security;
     <tbody>
       <?php foreach ($checks as $c): ?>
         <tr>
-          <td><strong><?= Security::e($c['label']) ?></strong></td>
-          <td><span class="status <?= $c['status'] === 'good' ? 'published' : 'draft' ?>"><?= $c['status'] === 'good' ? 'تاییدشده' : 'هشدار' ?></span></td>
-          <td><?= Security::e($c['detail']) ?></td>
+          <td><strong><?= Security::e(UiLocale::t($c['label'])) ?></strong></td>
+          <td><span class="status <?= $c['status'] === 'good' ? 'published' : 'draft' ?>"><?= $c['status'] === 'good' ? 'تاییدشده' : ($c['status'] === 'critical' ? 'مشکل جدی' : 'هشدار') ?></span></td>
+          <td><bdi dir="<?= preg_match('/[A-Za-z0-9]/', $c['detail']) ? 'ltr' : 'auto' ?>"><?= Security::e(UiLocale::t($c['detail'])) ?></bdi></td>
         </tr>
       <?php endforeach; ?>
     </tbody>

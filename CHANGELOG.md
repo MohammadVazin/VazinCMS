@@ -2,6 +2,14 @@
 
 All notable changes to **VazinCMS** are documented in this file.
 
+## [12.0.7]
+
+- Restore the appearance editor, show actual theme and module states, and recover access to the WordPress importer and SEO tools for dedicated owners with older module registries.
+- Enable the sliders and campaigns panels for verified single-site SQLite owners. Keep shared-site and staff restrictions in place.
+- Correct dashboard counts and editorial labels, keep content filters when editing and add a language selector and Persian search aliases. Make the health table readable on phones.
+- Require explicit confirmation and both checksums for legacy content restores. Link managed owners to core updates. Opening an identical update offer in a second tab no longer invalidates the first.
+- Add 12.0.6 to the supported upgrade sources. This patch leaves the bundled extensions and database migrations unchanged.
+
 ## [12.0.6]
 
 - Add an owner-only Updates page with official release checks, a single backup-and-update action and progress feedback.

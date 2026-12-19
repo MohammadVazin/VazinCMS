@@ -6,14 +6,14 @@ use VazinCMS\Security;
   <div>
     <span class="eyebrow">ماژول اسلایدرساز فوق‌سبک (vazin-sliders)</span>
     <h1>اسلایدرها و کاروسل‌های بنر</h1>
-    <p>اسلایدهای تعاملی را بسازید و با بلوک <code>vazin-sliders/carousel</code> یا شورت‌کد <code>[slider]</code> در هر صفحه نمایش دهید.</p>
+    <p>اسلایدهای تعاملی را بسازید و با بلوک <code dir="ltr">vazin-sliders/carousel</code> یا شورت‌کد <code dir="ltr">[slider]</code> در هر صفحه نمایش دهید.</p>
   </div>
   <span class="metric"><b><?= count($slides) ?></b> اسلاید فعال</span>
 </section>
 <?php if (!empty($message)): ?><div class="alert success"><?= Security::e($message) ?></div><?php endif; ?>
 <?php if (!empty($error)): ?><div class="alert error"><?= Security::e($error) ?></div><?php endif; ?>
 
-<section class="grid two">
+<section class="grid two cms-promotion-tools">
   <form class="card" method="post">
     <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
     <h2>افزودن اسلاید جدید</h2>

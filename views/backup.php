@@ -1,36 +1,55 @@
 <?php
 declare(strict_types=1);
-use VazinCMS\Security;
+use VazinCMS\{CoreUpdateBridge, Security, UiLocale};
+
+$t = static fn(string $en, string $fa): string => Security::e(UiLocale::locale() === 'fa' ? $fa : $en);
+$csrf = Security::e(Security::csrf());
 ?>
-<section class="admin-title">
-  <div>
-    <span class="eyebrow">مالکیت کامل داده و مهاجرت آسان</span>
-    <h1>پشتیبان‌گیری پرتابل، برون‌ریزی و درون‌ریزی سایت</h1>
-    <p>کل ساختار سایت (صفحه‌ها، نوشته‌ها، بلوک‌ها، منوها، دسته‌بندی‌ها، ابزارک‌ها و تغییرمسیرها) را با یک کلیک خروجی بگیرید یا منتقل کنید.</p>
+<section class="panel cms-owner-tool">
+  <h1><?= $t('Backup and restore', 'پشتیبان‌گیری و بازیابی محتوا') ?></h1>
+  <div class="owner-row">
+    <?php if (($user['role'] ?? '') === 'owner' && CoreUpdateBridge::configured()): ?>
+      <a href="/admin/updates"><?= $t('Check for core updates', 'بررسی به‌روزرسانی هسته') ?></a>
+    <?php endif; ?>
+    <a href="/admin/content-migration"><?= $t('Import from WordPress', 'درون‌ریزی از وردپرس') ?></a>
   </div>
-  <a class="button secondary" href="/admin/content-migration">درون‌ریز وردپرس (WXR XML)</a>
-</section>
-
-<?php if (!empty($message)): ?><div class="alert success"><?= Security::e($message) ?></div><?php endif; ?>
-<?php if (!empty($error)): ?><div class="alert error"><?= Security::e($error) ?></div><?php endif; ?>
-
-<section class="grid two">
-  <form class="card" method="post">
-    <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
-    <input type="hidden" name="action" value="export_json">
-    <h2>۱. دریافت خروجی پرتابل سایت (JSON Bundle)</h2>
-    <p>بسته خروجی شامل تمام صفحه‌ها، نوشته‌ها، سندهای بلوک، دسته‌بندی‌ها، منوها، ابزارک‌ها، تغییرمسیرها و تنظیمات عمومی است و هیچ کلید خصوصی یا رمز عبوری را افشا نمی‌کند.</p>
-    <button type="submit">⬇ دانلود فایل پشتیبان پرتابل</button>
-  </form>
-
-  <form class="card" method="post" enctype="multipart/form-data">
-    <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
-    <input type="hidden" name="action" value="import_json">
-    <h2>۲. بازیابی / درون‌ریزی بسته پشتیبان</h2>
-    <p>فایل JSON خروجی گرفته‌شده از VazinCMS را انتخاب کنید. صفحات تکراری بازنویسی نمی‌شوند و سلامت ساختار بلوک‌ها پیش از ثبت بررسی می‌گردد.</p>
-    <label>انتخاب فایل JSON پشتیبان
-      <input type="file" name="backup_file" accept=".json,application/json" required>
-    </label>
-    <button type="submit" style="margin-top:.75rem">⬆ شروع درون‌ریزی امن</button>
-  </form>
+  <?php if ($error): ?>
+    <p role="alert"><?= match ($error) {
+        'expired' => $t('Your session expired. Reload the page and try again.', 'درخواست منقضی شده است. صفحه را دوباره باز کنید.'),
+        'export' => $t('Could not create the backup. Check site health.', 'تهیهٔ پشتیبان ممکن نشد. سلامت سایت را بررسی کنید.'),
+        default => $t('Restore could not be confirmed. Check the original file, its size and the confirmation below.', 'بازیابی تأیید نشد. فایل اصلی، حجم آن و تأیید بازیابی را بررسی کنید.'),
+    } ?></p>
+  <?php elseif (is_array($stats)): ?>
+    <p role="status">
+      <?= $t('Content restored.', 'محتوا بازیابی شد.') ?>
+      <?= $t('Pages added', 'صفحه‌های افزوده‌شده') ?> <bdi dir="ltr"><?= (int)$stats['pages'] ?></bdi> ·
+      <?= $t('Existing pages skipped', 'صفحه‌های تکراری ردشده') ?> <bdi dir="ltr"><?= (int)$stats['pages_skipped'] ?></bdi> ·
+      <?= $t('Drafts added', 'پیش‌نویس‌های افزوده‌شده') ?> <bdi dir="ltr"><?= (int)$stats['pages_drafted'] ?></bdi>
+    </p>
+  <?php endif; ?>
+  <div class="owner-columns">
+    <section>
+      <h2><?= $t('Download content', 'دریافت پشتیبان محتوا') ?></h2>
+      <p><?= $t('Includes pages, drafts, categories, tags, menus, widgets, redirects and selected settings. Store the file privately.', 'این فایل شامل صفحه‌ها، پیش‌نویس‌ها، دسته‌ها، برچسب‌ها، منوها، ابزارک‌ها، تغییرمسیرها و برخی تنظیمات است. آن را در جای امن نگه دارید.') ?></p>
+      <p><?= $t('Accounts, uploaded files and module data require a full backup.', 'برای حساب‌ها، فایل‌های بارگذاری‌شده و داده‌های افزونه‌ها پشتیبان کامل بگیرید.') ?></p>
+      <form method="post">
+        <input type="hidden" name="_csrf" value="<?= $csrf ?>">
+        <input type="hidden" name="action" value="export_json">
+        <button type="submit"><?= $t('Download JSON', 'دریافت فایل پشتیبان') ?></button>
+      </form>
+    </section>
+    <section>
+      <h2><?= $t('Restore content', 'بازیابی محتوا') ?></h2>
+      <p><?= $t('Only use a trusted backup. Existing pages are skipped. Published content may go live immediately. Settings and redirects can change.', 'فقط از فایل مطمئن استفاده کنید. صفحه‌های تکراری رد می‌شوند. مطالب منتشرشده ممکن است بلافاصله نمایش داده شوند و تنظیمات و تغییرمسیرها تغییر کنند.') ?></p>
+      <form method="post" enctype="multipart/form-data" id="restore-content">
+        <input type="hidden" name="_csrf" value="<?= $csrf ?>">
+        <input type="hidden" name="action" value="import_json">
+        <label><bdi dir="ltr">JSON</bdi> <?= $t('up to 10 MiB or your hosting limit', 'تا ۱۰ مگابایت یا سقف پایین‌تر هاست') ?>
+          <input type="file" name="backup_file" accept=".json,application/json" required>
+        </label>
+        <label><input type="checkbox" name="confirm" required value="1"> <?= $t('I have a current backup and approve the restore.', 'پشتیبان فعلی را دارم و بازیابی را تأیید می‌کنم.') ?></label>
+        <button type="submit"><?= $t('Verify and restore', 'بررسی و بازیابی') ?></button>
+      </form>
+    </section>
+  </div>
 </section>

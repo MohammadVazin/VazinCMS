@@ -6,6 +6,8 @@ namespace VazinCMS\Controllers;
 use PDO;
 use VazinCMS\Auth;
 use VazinCMS\Database;
+use VazinCMS\SiteContext;
+use VazinCMS\SiteScopeMode;
 use VazinCMS\View;
 
 /**
@@ -35,28 +37,42 @@ final class AdminWorkspaceController
             return;
         }
 
-        $aggregate = $pdo->query(
+        // The legacy editor keeps private, scheduled and review posts in the
+        // draft bucket for public visibility. The scoped workflow may instead
+        // record a review state directly on the page. Count and label alike.
+        // Older sites may not yet have initialized the optional metadata table.
+        $site = SiteContext::id();
+        $scoped = SiteScopeMode::active($pdo);
+        $hasMeta = (bool)$pdo->query($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
+            ? "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cms_post_meta'"
+            : "SELECT 1 FROM information_schema.tables WHERE table_schema=current_schema() AND table_name='cms_post_meta'"
+        )->fetchColumn();
+        $join = $hasMeta ? 'LEFT JOIN cms_post_meta m ON m.page_id=p.id AND m.site_id=:meta_site' : '';
+        $metaState = $hasMeta
+            ? "WHEN m.editorial_state IN ('private','scheduled','pending_review') THEN m.editorial_state" : '';
+        $pages = "SELECT p.id,p.title,p.locale,p.content_type,p.updated_at,
+                    CASE WHEN p.status='published' THEN 'published'
+                         $metaState
+                         WHEN p.editorial_state IN ('in_review','approved','scheduled','rejected') THEN p.editorial_state
+                         ELSE p.status END AS status
+                  FROM cms_pages p $join WHERE p.trash_status='active'"
+                  . ($scoped ? ' AND p.site_id=:site' : '');
+        $params = $scoped ? ['site' => $site] : [];
+        if ($hasMeta) $params['meta_site'] = $site;
+        $totals = $pdo->prepare(
             "SELECT COUNT(*) AS total,
                 COALESCE(SUM(CASE WHEN status='published' THEN 1 ELSE 0 END),0) AS published,
-                COALESCE(SUM(CASE WHEN status='draft' THEN 1 ELSE 0 END),0) AS drafts,
-                COALESCE(SUM(CASE WHEN content_type='post' THEN 1 ELSE 0 END),0) AS posts
-             FROM cms_pages WHERE trash_status='active'"
-        )->fetch(PDO::FETCH_ASSOC) ?: [];
-
-        $stats = [
-            'total' => (int) ($aggregate['total'] ?? 0),
-            'published' => (int) ($aggregate['published'] ?? 0),
-            'drafts' => (int) ($aggregate['drafts'] ?? 0),
-            'posts' => (int) ($aggregate['posts'] ?? 0),
-            'media' => (int) $pdo->query('SELECT COUNT(*) FROM cms_media')->fetchColumn(),
-        ];
-
-        $recent = $pdo->query(
-            "SELECT id,title,locale,content_type,status,updated_at
-             FROM cms_pages
-             WHERE trash_status='active'
-             ORDER BY updated_at DESC,id DESC LIMIT 6"
-        )->fetchAll(PDO::FETCH_ASSOC);
+                COALESCE(SUM(CASE WHEN status='draft' THEN 1 ELSE 0 END),0) AS drafts
+             FROM ($pages) AS visible_pages"
+        );
+        $totals->execute($params);
+        $stats = $totals->fetch(PDO::FETCH_ASSOC);
+        $media = $pdo->prepare('SELECT COUNT(*) FROM cms_media' . ($scoped ? ' WHERE site_id=:site' : ''));
+        $media->execute($scoped ? ['site' => $site] : []);
+        $stats['media'] = (int)$media->fetchColumn();
+        $latest = $pdo->prepare($pages . ' ORDER BY p.updated_at DESC,p.id DESC LIMIT 6');
+        $latest->execute($params);
+        $recent = $latest->fetchAll(PDO::FETCH_ASSOC);
         View::render('admin-home', [
             'user' => $user,
             'stats' => $stats,

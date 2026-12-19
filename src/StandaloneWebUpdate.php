@@ -89,7 +89,7 @@ final class StandaloneWebUpdate
             || !is_file($site . '/MANIFEST.sha256') || is_link($site . '/MANIFEST.sha256')
             || !is_file($site . '/deploy/StandaloneUpgrade.php') || realpath($site) !== $site
             || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/D', basename($site))
-            || trim((string) @file_get_contents($site . '/VERSION')) !== '12.0.6') {
+            || trim((string) @file_get_contents($site . '/VERSION')) !== '12.0.7') {
             return false;
         }
         try {

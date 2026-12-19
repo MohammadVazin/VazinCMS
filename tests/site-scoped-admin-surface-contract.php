@@ -17,6 +17,11 @@ foreach($safe as $path){
     $check(SiteScopedAdminSurfaceGate::allowed($path),'audited route blocked '.$path);
     SiteScopedAdminSurfaceGate::assertPath($path);
 }
+foreach (['/admin/sliders', '/admin/campaigns'] as $path) {
+    $check(SiteScopedAdminSurfaceGate::ownerTool($path), 'single-site owner route unavailable '.$path);
+    $check(!SiteScopedAdminSurfaceGate::allowed($path), 'module exposed as a shared route '.$path);
+    $check(!SiteScopedAdminSurfaceGate::ownerTool($path.'/export'), 'unexpected nested route');
+}
 $blocked=[
     '/admin/finance','/admin/orders','/admin/users','/admin/tickets',
     '/admin/travel-visa-orders','/admin/telegram','/admin/travel-alerts',
