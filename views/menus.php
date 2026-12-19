@@ -25,7 +25,7 @@ foreach ($items as $it) {
 
 <?php if (!empty($error)): ?><div class="alert error"><?= Security::e($error) ?></div><?php endif; ?>
 
-<section class="grid two">
+<section class="grid two cms-owner-menus">
   <div>
     <form class="card" method="post" action="/admin/menus">
       <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
