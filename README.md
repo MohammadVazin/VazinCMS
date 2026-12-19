@@ -1,14 +1,14 @@
-# VazinCMS v12.0.4
+# VazinCMS v12.0.5
 
 **An open-source CMS for multilingual publishing on your own hosting.** VazinCMS includes a visual block editor, built-in publishing roles, and a standalone PHP installation that creates its own SQLite database.
 
-[Download 12.0.4 ZIP](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.4/VazinCMS-12.0.4.zip) · [SHA-256](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.4/VazinCMS-12.0.4.zip.sha256) · [Browser installation](docs/INSTALL.md) · [راهنمای نصب فارسی](docs/INSTALL-FA.md) · [Official website](https://cms.vazin.online)
+[Download 12.0.5 ZIP](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.5/VazinCMS-12.0.5.zip) · [SHA-256](https://github.com/MohammadVazin/VazinCMS/releases/download/v12.0.5/VazinCMS-12.0.5.zip.sha256) · [Browser installation](docs/INSTALL.md) · [راهنمای نصب فارسی](docs/INSTALL-FA.md) · [Official website](https://cms.vazin.online)
 
 ---
 
 ## What you can do with VazinCMS
 
-See the [standalone audit and release limits](docs/STANDALONE-REVIEW.md) for what works on a clean site. The downloadable 12.0.4 ZIP and this development branch have different import behavior. The [read-only WordPress REST export tool](docs/WORDPRESS-REST.md) is available in this branch.
+See the [standalone audit and release limits](docs/STANDALONE-REVIEW.md) for what works on a clean site. The ZIP includes the [read-only WordPress REST export tool](docs/WORDPRESS-REST.md). See the [owner tools and upgrade guide](docs/OWNER-TOOLS.md) before upgrading an existing standalone site.
 
 - Build pages with blocks and patterns, preview edits, and organize content with menus, categories and tags.
 - Publish in multiple languages, including Persian and Arabic with right-to-left layouts.
@@ -16,6 +16,10 @@ See the [standalone audit and release limits](docs/STANDALONE-REVIEW.md) for wha
 - Build modules using the [Schema v2 SDK](docs/MODULE-SDK-V2-FA.md). See the [security policy](SECURITY.md) for private disclosure and supported versions.
 
 ---
+
+## Upgrade a standalone site
+
+For an unmodified standalone 12.0.4 installation, extract 12.0.5 separately. Read [backup and recovery](docs/UPGRADE-ROLLBACK.md) or [راهنمای پشتیبان‌گیری و ارتقا](docs/UPGRADE-ROLLBACK-FA.md) before stopping traffic and workers. A content export cannot replace a full site snapshot.
 
 ## Install a new site
 
@@ -26,9 +30,9 @@ See the [standalone audit and release limits](docs/STANDALONE-REVIEW.md) for wha
 Download the named **VazinCMS ZIP** and its SHA-256 file from [GitHub Releases](https://github.com/MohammadVazin/VazinCMS/releases/latest). Extract into a fresh directory. Standalone installation uses SQLite and runs as the site's own user with PHP 8.2+ and the `pdo_sqlite`, `mbstring`, `curl`, `openssl` and `simplexml` extensions.
 
 ```bash
-sha256sum -c VazinCMS-12.0.4.zip.sha256
-unzip VazinCMS-12.0.4.zip
-cd VazinCMS-12.0.4
+sha256sum -c VazinCMS-12.0.5.zip.sha256
+unzip VazinCMS-12.0.5.zip
+cd VazinCMS-12.0.5
 read -rs -p "New admin password: " CMS_SETUP_PASSWORD; printf '\n'
 printf '%s\n' "$CMS_SETUP_PASSWORD" | bash deploy/install.sh --standalone \
   --url=https://example.com --email=owner@example.com --site-name="My Site" --password-stdin
@@ -37,7 +41,7 @@ unset CMS_SETUP_PASSWORD
 
 Set the web server's document root to `public/` inside the extracted site, route requests for non-files to `public/index.php`, and use the same site user for PHP and installation. Open `/login` with the email and password supplied during installation.
 
-For a local preview from this branch, install with `--url=http://127.0.0.1:8080` and run `php -S 127.0.0.1:8080 -t public scripts/preview-router.php` in the project directory. The router sends virtual theme and module assets through the application. This helper is not included in the 12.0.4 ZIP. Use a configured Apache or Nginx server for that package and for production.
+For a local preview from this branch, install with `--url=http://127.0.0.1:8080` and run `php -S 127.0.0.1:8080 -t public scripts/preview-router.php` in the project directory. The router sends virtual theme and module assets through the application. Use a configured Apache or Nginx server for production.
 
 The installer creates the local administrator, SQLite database, canonical host and first published page. It refuses to overwrite an existing site. Vazin ID and VazinPay are optional integrations. [راهنمای نصب فارسی](docs/INSTALL-FA.md)
 

@@ -2,6 +2,13 @@
 
 All notable changes to **VazinCMS** are documented in this file.
 
+## [12.0.5]
+
+- Restore 15 dashboard sections for the verified owner of a single standalone SQLite installation. See [owner tools](docs/OWNER-TOOLS.md).
+- Add checked JSON content restore and a separate offline full-site backup, upgrade, code rollback and recovery workflow for the official 12.0.4 ZIP. Disable incompatible managed upgrades.
+- Save designs, templates, layouts and bundled theme choices on the site. Show widgets on public pages and initialize the selected language on new installs.
+- Preserve edits when importing WordPress content again and include the read-only REST export utility and local preview router.
+
 ## [12.0.4]
 
 - Import WordPress paragraphs, headings, lists, quotes, code and separators as editable blocks when PHP DOM is available.

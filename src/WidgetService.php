@@ -131,6 +131,9 @@ final class WidgetService
                 'id' => $id,
                 'site' => $siteId,
             ]);
+            if ($stmt->rowCount() !== 1) {
+                throw new InvalidArgumentException('Widget unavailable');
+            }
             PageCacheService::flushAll();
             return $id;
         }
@@ -154,7 +157,11 @@ final class WidgetService
     public static function delete(PDO $pdo, int $siteId, int $id): void
     {
         self::ensureSchema($pdo);
-        $pdo->prepare('DELETE FROM cms_widgets WHERE site_id = :site AND id = :id')->execute(['site' => $siteId, 'id' => $id]);
+        $query = $pdo->prepare('DELETE FROM cms_widgets WHERE site_id = :site AND id = :id');
+        $query->execute(['site' => $siteId, 'id' => $id]);
+        if ($query->rowCount() !== 1) {
+            throw new InvalidArgumentException('Widget unavailable');
+        }
         PageCacheService::flushAll();
     }
 
@@ -167,6 +174,41 @@ final class WidgetService
         $stmt = $pdo->prepare('SELECT * FROM cms_widgets WHERE site_id = :site ORDER BY area_key ASC, position ASC, id ASC');
         $stmt->execute(['site' => $siteId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public const DISPLAY_TYPES = ['text_box', 'search', 'recent_posts', 'categories', 'tag_cloud'];
+
+    public static function validLink(string $url): bool
+    {
+        if ($url === '' || str_contains($url, '\\') || preg_match('/[\x00-\x20\x7f]/', $url)) return false;
+        if (str_starts_with($url, '/')) return !str_starts_with($url, '//');
+        return str_starts_with($url, 'https://') && filter_var($url, FILTER_VALIDATE_URL) !== false;
+    }
+
+    /** Fetch only the public slots of this site, without provisioning tables on an empty site. */
+    public static function publicAreas(PDO $pdo, int $siteId, string $locale, string $sidebar): array
+    {
+        if ($siteId < 1 || !in_array($sidebar, ['blog_sidebar', 'page_sidebar', 'shop_sidebar'], true)) return [];
+        $exists = match ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) {
+            'sqlite' => "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cms_widgets'",
+            'pgsql' => "SELECT to_regclass(current_schema() || '.cms_widgets')",
+            default => null,
+        };
+        if ($exists === null || !$pdo->query($exists)->fetchColumn()) return [];
+        $stmt = $pdo->prepare("SELECT * FROM cms_widgets WHERE site_id = :site AND is_enabled = 1
+            AND (locale = 'all' OR locale = :locale)
+            AND area_key IN ('announcement_bar', 'footer_col_1', 'footer_col_2', 'footer_col_3', :sidebar)
+            ORDER BY position, id");
+        $stmt->execute(['site' => $siteId, 'locale' => $locale, 'sidebar' => $sidebar]);
+        $areas = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $type = $row['widget_type'];
+            if (!in_array($type, self::DISPLAY_TYPES, true) || isset(self::$customTypes[$type])) continue;
+            $area = $row['area_key'];
+            $html = self::renderSingle($pdo, $siteId, $row, $locale);
+            if ($html !== '') $areas[$area] = ($areas[$area] ?? '') . $html;
+        }
+        return $areas;
     }
 
     public static function renderArea(PDO $pdo, int $siteId, string $areaKey, string $locale = 'fa'): string
@@ -211,15 +253,16 @@ final class WidgetService
         }
 
         $limit = max(1, min(20, (int) ($cfg['limit'] ?? 5)));
+        $search = $locale === 'fa' ? 'جست‌وجو' : 'Search';
         $body = match ($type) {
-            'search' => '<form class="vz-widget-search" method="get" action="/' . Security::e($locale) . '/search"><input type="search" name="q" placeholder="جست‌وجو در سایت…" required><button type="submit">جست‌وجو</button></form>',
-            'recent_posts' => self::renderRecentPosts($pdo, $locale, $limit),
+            'search' => '<form class="vz-widget-search" method="get" action="/' . Security::e($locale) . '/search"><input type="search" name="q" aria-label="' . $search . '" placeholder="' . $search . '" required><button type="submit">' . $search . '</button></form>',
+            'recent_posts' => self::renderRecentPosts($pdo, $siteId, $locale, $limit),
             'categories' => self::renderTaxonomyList($pdo, $siteId, 'category', $locale),
             'tag_cloud' => self::renderTagCloud($pdo, $siteId, $locale),
             'newsletter' => '<form class="vz-widget-newsletter" method="post" action="/newsletter/subscribe"><input type="email" name="email" placeholder="ایمیل شما…" required><button type="submit">عضویت</button></form>',
             'text_box' => '<p>' . nl2br(Security::e((string) ($cfg['text'] ?? ''))) . '</p>'
-                . (!empty($cfg['cta_url']) && (str_starts_with((string) $cfg['cta_url'], '/') || str_starts_with((string) $cfg['cta_url'], 'https://'))
-                    ? '<a class="vz-widget-cta" href="' . Security::e((string) $cfg['cta_url']) . '">' . Security::e((string) ($cfg['cta_label'] ?: 'ادامه')) . '</a>'
+                . (is_string($cfg['cta_url'] ?? null) && self::validLink($cfg['cta_url'])
+                    ? '<a class="vz-widget-cta" href="' . Security::e((string) $cfg['cta_url']) . '">' . Security::e((string) (($cfg['cta_label'] ?? '') ?: ($locale === 'fa' ? 'ادامه' : 'Read more'))) . '</a>'
                     : ''),
             default => '',
         };
@@ -229,13 +272,19 @@ final class WidgetService
         return '<section class="vz-widget vz-widget--' . Security::e($type) . '">' . $head . $body . '</section>';
     }
 
-    private static function renderRecentPosts(PDO $pdo, string $locale, int $limit): string
+    private static function renderRecentPosts(PDO $pdo, int $siteId, string $locale, int $limit): string
     {
-        $stmt = $pdo->prepare("SELECT slug, title, published_at FROM cms_pages WHERE locale = :locale AND content_type = 'post' AND status = 'published' AND trash_status = 'active' ORDER BY id DESC LIMIT " . $limit);
-        $stmt->execute(['locale' => $locale]);
+        PostMetaService::ensureSchema($pdo);
+        $stmt = $pdo->prepare("SELECT p.slug, p.title FROM cms_pages p WHERE p.site_id = :site
+            AND p.locale = :locale AND p.content_type = 'post' AND p.status = 'published'
+            AND p.trash_status = 'active' AND (p.published_at IS NULL OR p.published_at <= CURRENT_TIMESTAMP)
+            AND NOT EXISTS (SELECT 1 FROM cms_post_meta m WHERE m.site_id = p.site_id
+                AND m.page_id = p.id AND (m.post_password <> '' OR m.editorial_state <> 'published'))
+            ORDER BY p.id DESC LIMIT " . $limit);
+        $stmt->execute(['site' => $siteId, 'locale' => $locale]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         if ($rows === []) {
-            return '<p class="muted">هنوز نوشته‌ای منتشر نشده است.</p>';
+            return '<p class="muted">' . ($locale === 'fa' ? 'هنوز نوشته‌ای منتشر نشده است.' : 'No posts yet.') . '</p>';
         }
         $out = '<ul class="vz-widget-list">';
         foreach ($rows as $r) {

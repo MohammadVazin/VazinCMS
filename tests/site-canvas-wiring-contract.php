@@ -35,5 +35,7 @@ foreach(['views/public/foot.php','extensions/themes/vazin-default/views/foot.php
 $app=file_get_contents($root.'/src/App.php');
 $check(str_contains($app,"/admin/layouts")&&str_contains($app,"/archive$#"),'admin_and_archive_routes_wired');
 foreach(['views/public/head.php','extensions/themes/vazin-default/views/head.php'] as $path)$check(str_contains(file_get_contents($root.'/'.$path),'site-canvas-128.css'),'stylesheet_'.$path);
-$check(!str_contains(file_get_contents($root.'/src/SiteScopedAdminSurfaceGate.php'),"'/admin/layouts'"),'multisite_admin_not_whitelisted');
+require_once $root.'/src/SiteScopedAdminSurfaceGate.php';
+$check(!\VazinCMS\SiteScopedAdminSurfaceGate::allowed('/admin/layouts'),'multisite_admin_not_whitelisted');
+$check(\VazinCMS\SiteScopedAdminSurfaceGate::ownerTool('/admin/layouts'),'standalone_owner_only');
 echo 'SITE_CANVAS_WIRING=PASS checks='.$count.PHP_EOL;

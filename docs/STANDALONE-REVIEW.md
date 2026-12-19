@@ -2,6 +2,8 @@
 
 This review covers the [12.0.4 standalone ZIP](https://github.com/MohammadVazin/VazinCMS/releases/tag/v12.0.4) and identifies changes proposed on this branch. Installation, HTTP reachability, feature completion and recovery are separate tests. This review does not certify performance, security, external hosts, customer data or managed upgrades.
 
+The observations below describe **12.0.4**. See the [12.0.5 owner tools](OWNER-TOOLS.md) and [upgrade and recovery instructions](UPGRADE-ROLLBACK.md) for the changes since this baseline.
+
 ## Released baseline
 
 | Area | Observation | Remaining acceptance test |

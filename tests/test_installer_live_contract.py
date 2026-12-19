@@ -27,55 +27,21 @@ class InstallerLiveContractTests(unittest.TestCase):
             self.assertNotIn('SITE_KEY=itgala-ru', script)
             self.assertNotIn('SITE_HOST=itgala.ru', script)
 
-    def test_external_runtime_is_required_and_backed_up_outside_code_root(self) -> None:
-        require_external = self.install.index(
-            'validate_external_environment "$SITE_ROOT/.env"'
-        )
-        reject_legacy = self.install.index(
-            '[[ ! -e "$SITE_ROOT/storage" && ! -L "$SITE_ROOT/storage"'
-        )
-        backup = self.install.index(
-            'tar -czf "$BACKUP_CHILD/runtime.tar.gz" -C "$RUNTIME_DATA" storage uploads'
-        )
-        begin = self.install.index('python3 "$DURABLE_HELPER" begin')
-        self.assertLess(require_external, reject_legacy)
-        self.assertLess(reject_legacy, backup)
-        self.assertLess(backup, begin)
-        self.assertIn(
-            '--runtime-active "$RUNTIME_DATA"',
-            self.install,
-        )
-        self.assertNotIn('ensure-service-dir "$SITE_ROOT/public/uploads"', self.install)
-        self.assertNotIn('runtime-ready "$STATE_ROOT"', self.install)
-        self.assertNotIn('runtime-switch "$STATE_ROOT"', self.install)
-        self.assertNotIn('runtime-bind "$STATE_ROOT"', self.install)
+    def test_managed_install_is_disabled_before_any_mutation(self) -> None:
+        refusal = self.install.index('Managed upgrades are disabled.')
+        self.assertIn('if [[ $RECOVER_ONLY -ne 1 ]]', self.install[:refusal])
+        self.assertLess(refusal, self.install.index('exec 9<'))
+        for operation in [' swap ', 'rsync ', 'scripts/migrate.php', 'pg_dump', 'install -m']:
+            self.assertNotIn(operation, self.install)
 
-    def test_service_test_runs_after_restrictive_source_modes_are_normalized(self) -> None:
-        copy = self.install.index(
-            'rsync -a --delete --no-owner --no-group --exclude=.env'
-        )
-        normalize_dirs = self.install.index(
-            'find "$FRESH" -xdev -type d -exec chmod 0755 {} +', copy
-        )
-        normalize_files = self.install.index(
-            'find "$FRESH" -xdev -type f -exec chmod 0644 {} +', copy
-        )
-        service_test = self.install.index(
-            'as_www php "$FRESH/tests/identity-link-contract.php"', copy
-        )
-        extension_test = self.install.index(
-            'as_www php "$FRESH/tests/extension-kernel.php"', copy
-        )
-        seal = self.install.index(
-            'python3 "$DURABLE_HELPER" seal-tree "$FRESH"', copy
-        )
-        self.assertLess(copy, normalize_dirs)
-        self.assertLess(copy, normalize_files)
-        self.assertLess(normalize_dirs, service_test)
-        self.assertLess(normalize_files, service_test)
-        self.assertLess(service_test, extension_test)
-        self.assertLess(extension_test, seal)
-        self.assertLess(service_test, seal)
+    def test_existing_managed_recovery_validates_before_service_change(self) -> None:
+        validation = self.install.index("helper['load_marker'](state, target, old, new)")
+        stop = self.install.index('systemctl stop nginx')
+        recovery = self.install.index('recover "$STATE_ROOT" "$SITE_ROOT" "$OLD_VERSION" "$NEW_VERSION"')
+        self.assertLess(validation, stop)
+        self.assertLess(stop, recovery)
+        self.assertLess(recovery, self.install.index('health "$OLD_VERSION"'))
+        self.assertNotIn('NEW_VERSION=', self.install)
 
     def test_migration_files_never_mark_a_different_version(self) -> None:
         pattern = re.compile(

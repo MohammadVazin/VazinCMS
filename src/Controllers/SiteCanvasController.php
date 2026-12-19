@@ -65,7 +65,7 @@ final class SiteCanvasController
                     if($pageId>0)$service->resetPage($actor,$base,$pageId);
                     else $service->reset($actor,$base,$key,$kind);
                 }else throw new \RuntimeException('canvas_action_invalid');
-                try{CacheStore::invalidateTag('settings');CacheStore::invalidateTag('content');}catch(Throwable){}
+                try{\VazinCMS\PageCacheService::flushAll();CacheStore::invalidateTag('settings');CacheStore::invalidateTag('content');}catch(Throwable){}
                 $query='template='.rawurlencode($key).'&kind='.$kind.($component!==''?'&component='.$component:'').($pageId>0?'&page_id='.$pageId:'');
                 header('Location: /admin/layouts?'.$query.'&saved=1',true,303);return;
             }catch(Throwable $e){

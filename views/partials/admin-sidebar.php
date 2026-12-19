@@ -5,6 +5,7 @@ use VazinCMS\Security;
 $workspacePath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/admin'), PHP_URL_PATH) ?: '/admin');
 $workspaceType = in_array((string)($_GET['type']??'all'),['page','post'],true)?(string)$_GET['type']:'all';
 $workspaceAdmin = in_array((string)($currentUser['role'] ?? ''), ['owner','admin'], true);
+$scopedMenu = \VazinCMS\SiteScopedRuntimePolicy::scopedMode(\VazinCMS\Database::connection());
 $editorialRole = '';
 if (is_array($currentUser) && class_exists(\VazinCMS\RoleManager::class)) {
     try { $editorialRole = \VazinCMS\RoleManager::effectiveRole(\VazinCMS\Database::connection(), $currentUser); } catch (\Throwable) {}
@@ -37,8 +38,9 @@ $workspaceMenu = $workspaceAdmin ? [
         ['/admin/blueprints', 'کیت‌های آماده سایت', '★'],
         ['/admin/redirects', 'تغییرمسیرها (301/302)', '↪'],
         ['/admin/users', 'کاربران و نقش‌ها', '👤'],
+        ...($scopedMenu ? [['/admin/roles', 'نقش‌ها و دسترسی', '◈'], ['/admin/profile', 'نمایه من', '◎']] : []),
         ['/admin/webhooks', 'وب‌هوک‌ها و اتوماسیون', '⇄'],
-        ['/admin/backup', 'پشتیبان‌گیری پرتابل', '⬇'],
+        ['/admin/backup', 'پشتیبان‌گیری، بازیابی و ارتقا', '⬇'],
         ['/admin/settings', 'تنظیمات', '⚙'],
     ],
 ] : (in_array($editorialRole, ['editor','author','contributor'], true) ? [
@@ -62,7 +64,7 @@ $workspaceMenu = $workspaceAdmin ? [
   </div>
   <div class="cms-site-selector" role="group" aria-label="سایت جاری">
     <span class="cms-site-avatar" aria-hidden="true"><?= Security::e(mb_substr((string)$customerBrand,0,1)) ?></span>
-    <span class="cms-site-selector-name"><small>سایت جاری</small><strong><?= Security::e((string)$customerBrand) ?></strong></span>
+    <span class="cms-site-selector-name"><small>سایت جاری</small><strong><?= \VazinCMS\UiLocale::protect(Security::e((string)$customerBrand)) ?></strong></span>
     <span class="cms-site-current-label" aria-label="مدیریت چندسایتی در انتظار تأیید">فعال</span>
   </div>
   <div class="cms-sidebar-scroll">
@@ -78,6 +80,8 @@ $workspaceMenu = $workspaceAdmin ? [
         <h2><?= Security::e($groupTitle) ?></h2>
         <?php foreach ($items as [$url, $label, $glyph]):
           $target = (string)parse_url($url, PHP_URL_PATH);
+          if ($scopedMenu && \VazinCMS\SiteScopedAdminSurfaceGate::ownerTool($target)
+              && ($currentUser['role'] ?? '') !== 'owner') continue;
           $isActive = $workspacePath === $target
             && ($target !== '/admin/pages' || (str_contains($url,'type='.$workspaceType)));
         ?>
@@ -93,6 +97,8 @@ $workspaceMenu = $workspaceAdmin ? [
         <h2>ابزارهای افزونه</h2>
         <?php foreach ($moduleNavigation as $moduleItem):
           $modulePath = (string)($moduleItem['path'] ?? '');
+          if ($scopedMenu && \VazinCMS\SiteScopedAdminSurfaceGate::ownerTool($modulePath)
+              && ($currentUser['role'] ?? '') !== 'owner') continue;
           if (!preg_match('#^/admin/[a-z0-9/_?=&-]+$#D', $modulePath) || str_contains($modulePath, '..')) continue;
         ?>
         <a class="cms-nav-link <?= $workspacePath === parse_url($modulePath,PHP_URL_PATH) ? 'is-current' : '' ?>" href="<?= Security::e($modulePath) ?>">

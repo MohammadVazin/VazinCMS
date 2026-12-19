@@ -160,6 +160,13 @@ final class ExtensionManager
     public static function activeTheme(): ?array
     {
         self::synchronize();
+        $db = Database::connection();
+        if ($db->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite' && SiteScopedRuntimePolicy::scopedMode($db)) {
+            $choice = $db->prepare("SELECT setting_value FROM cms_settings WHERE site_id=:site AND setting_key='owner_theme'");
+            $choice->execute(['site'=>SiteContext::id()]);
+            $key = $choice->fetchColumn();
+            if (is_string($key) && ($selected = self::bundledTheme($key))) return $selected;
+        }
         $statement = Database::connection()->query(
             "SELECT * FROM cms_extensions WHERE extension_type='theme' AND status='active' ORDER BY updated_at DESC LIMIT 1"
         );
@@ -172,6 +179,25 @@ final class ExtensionManager
             return null;
         }
         return is_array($row) ? $row : null;
+    }
+
+    /** A local selection must never activate a package in the shared registry. */
+    public static function bundledTheme(string $key): ?array
+    {
+        $query = Database::connection()->prepare("SELECT * FROM cms_extensions
+            WHERE extension_type='theme' AND extension_key=:key AND source='bundled' AND status IN ('active','inactive')");
+        $query->execute(['key'=>$key]);
+        $row = $query->fetch(\PDO::FETCH_ASSOC);
+        if (!$row) return null;
+        $row['status'] = 'active';
+        if (!SiteScopedRuntimePolicy::themeAllowed($row)) return null;
+        try {
+            $manifest = self::manifestForRow($row);
+            if ($manifest->key() === $key && self::compatibilityErrors($manifest) === []) return $row;
+        } catch (\Throwable) {
+            // Fall back to the original theme if local files are no longer valid.
+        }
+        return null;
     }
 
     public static function activeExtension(string $type, string $key): ?array

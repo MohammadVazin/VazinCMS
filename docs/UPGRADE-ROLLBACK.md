@@ -1,0 +1,44 @@
+# Standalone backup, upgrade and recovery
+
+This procedure covers the official **12.0.4 → 12.0.5** ZIPs on a single standalone site using the default local SQLite database. It leaves the database schema unchanged. Fresh installation remains available through the [installer](../README.md). Managed deployments and external databases need their original deployment tools.
+
+## Before replacing a site
+
+1. Download the 12.0.5 ZIP and compare its SHA-256 with the published checksum before running any scripts. The internal manifest detects incomplete extraction and modified files. It does not authenticate whoever supplied the ZIP.
+2. Extract into a clean private folder alongside the installed site. Keep both that folder and the site's parent outside the web root. Only the installed site's `public/` directory should be exposed. Use the site owner's account. The installed directory must contain the original distribution plus `.env`, `storage/` and `public/uploads/`. The updater rejects local core edits, extra files outside those runtime paths, links, nonstandard storage settings and SQLite sidecars.
+3. Allow at least one full additional site copy for each operation, plus room for earlier snapshots. Back up the entire site to another protected device. Test restoring that copy independently. Local snapshots on the same disk cannot cover disk loss.
+4. Run the preview from the clean **12.0.5** folder, replacing the example site path. PHP CLI needs PDO SQLite and the extensions required by the standalone installer.
+
+```sh
+php scripts/standalone-upgrade.php --site=/srv/my-site --action=check
+```
+
+## Backup and upgrade
+
+Stop web traffic, PHP workers, scheduled jobs and all other writers for this site. The `--offline` flag confirms that **you have already done this**. It does not stop any service. Keep the site offline through verification. Use the first command for an independent backup at either supported version. The second command also saves the pre-upgrade site automatically.
+
+```sh
+php scripts/standalone-upgrade.php --site=/srv/my-site --action=backup --offline
+php scripts/standalone-upgrade.php --site=/srv/my-site --action=upgrade --offline
+php scripts/standalone-upgrade.php --site=/srv/my-site --action=check
+```
+
+Save the JSON output including the 24-character `snapshot` ID. The private sibling directory `/srv/.vazincms-my-site/` contains the complete site, including uploaded files, account data, keys and credentials. Protect it as strictly as the original and retain the corresponding `.sha256` file. No snapshots are deleted automatically.
+
+The command prepares and verifies a new directory, then uses two renames. The site path can be absent briefly. Restart PHP workers to clear stale code caches. Before reopening traffic, verify the expected version, owner login, editor, saved content, media and a public page.
+
+## Which recovery command to use
+
+From the same clean 12.0.5 folder, stop all writers again. Replace `SNAPSHOT_ID` with the appropriate ID. Choose **one** action.
+
+- **Rollback** uses the code from a 12.0.4 snapshot with the current database, configuration and media. Edits made after the upgrade stay in place.
+- **Restore** replaces code and data with the selected point in time. Later edits will disappear from the active site. When replacing an existing site the command keeps it as a separate snapshot. It also supports a missing site directory when the private sibling snapshot store remains available.
+- **Recover** resolves a pending directory switch after interruption. Run it before doing any other operation. If it reports ambiguous state, keep the site offline and retain the entire recovery directory for review.
+
+```sh
+php scripts/standalone-upgrade.php --site=/srv/my-site --action=rollback --snapshot=SNAPSHOT_ID --offline
+php scripts/standalone-upgrade.php --site=/srv/my-site --action=restore --snapshot=SNAPSHOT_ID --offline
+php scripts/standalone-upgrade.php --site=/srv/my-site --action=recover --offline
+```
+
+Repeat the preview and site checks. Use the matching prior release for any historical managed rollback. The standalone updater never runs the older managed installer. [راهنمای فارسی](UPGRADE-ROLLBACK-FA.md)

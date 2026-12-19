@@ -29,7 +29,7 @@ final class SiteDesignController
             try{
                 $service->save((int)$user['id'],$submitted,$formVersion,(string)($_POST['action']??'save'));
                 try{
-                    CacheStore::invalidateTag('settings');CacheStore::invalidateTag('content');
+                    \VazinCMS\PageCacheService::flushAll();CacheStore::invalidateTag('settings');CacheStore::invalidateTag('content');
                     Audit::log('cms.site_design_saved','تنظیمات طراحی سایت ذخیره شد',(int)$user['id'],['site_id'=>SiteContext::id()]);
                 }catch(Throwable){error_log('[VazinCMS design] post-save cache/audit refresh unavailable');}
                 header('Location: /admin/design?saved=1',true,303);return;

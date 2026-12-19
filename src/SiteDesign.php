@@ -168,12 +168,7 @@ final class SiteDesign
                 'revision'=>bin2hex(random_bytes(16)),
                 'previous'=>['enabled'=>$before['enabled'],'values'=>$before['values']]];
             $json=json_encode($record,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
-            $params=['key'=>self::KEY,'value'=>$json];
-            if($this->scoped){
-                $params['site']=$this->siteId;
-                $sql='INSERT INTO cms_settings(site_id,setting_key,setting_value) VALUES(:site,:key,:value) ON CONFLICT(site_id,setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=CURRENT_TIMESTAMP';
-            }else $sql='INSERT INTO cms_settings(setting_key,setting_value) VALUES(:key,:value) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=CURRENT_TIMESTAMP';
-            $this->pdo->prepare($sql)->execute($params);
+            SiteAppearanceSettings::write($this->pdo, $this->scoped ? $this->siteId : null, self::KEY, $json);
             return self::decode($json);
         });
     }

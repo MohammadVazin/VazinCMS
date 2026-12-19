@@ -30,6 +30,33 @@ final class SiteScopedAdminSurfaceGate
         '/admin/memberships' => true,
     ];
 
+    // Deliberately separate from the shared, role-agnostic route list.
+    private const OWNER_TOOLS = [
+        '/admin/backup', '/admin/site-health', '/admin/redirects', '/admin/webhooks',
+        '/admin/marketplace', '/admin/kb', '/admin/taxonomies',
+        '/admin/customizer', '/admin/design', '/admin/layouts', '/admin/template-builder',
+        '/admin/widgets', '/admin/users', '/admin/roles', '/admin/profile',
+    ];
+
+    public static function ownerTool(string $path): bool
+    {
+        return in_array($path, self::OWNER_TOOLS, true);
+    }
+
+    public static function standaloneOwner(\PDO $db, int $site, int $actor): bool
+    {
+        if ($db->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'sqlite' || !SiteScopeMode::active($db)) {
+            return false;
+        }
+        $check = $db->prepare("SELECT 1 FROM cms_site_memberships m
+            JOIN users u ON u.id=m.user_id JOIN cms_sites s ON s.id=m.site_id
+            WHERE m.site_id=:site AND u.id=:actor AND m.site_role='owner'
+            AND u.role='owner' AND u.status='active' AND s.status='active'
+            AND (SELECT COUNT(*) FROM cms_sites)=1");
+        $check->execute(['site' => $site, 'actor' => $actor]);
+        return (bool) $check->fetchColumn();
+    }
+
     public static function allowed(string $path): bool
     {
         return isset(self::AUDITED[$path]);

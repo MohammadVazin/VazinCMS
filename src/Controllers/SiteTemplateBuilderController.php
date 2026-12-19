@@ -70,7 +70,7 @@ final class SiteTemplateBuilderController
                     throw new \RuntimeException('template_action_invalid');
                 }
                 try{
-                    CacheStore::invalidateTag('settings');CacheStore::invalidateTag('content');
+                    \VazinCMS\PageCacheService::flushAll();CacheStore::invalidateTag('settings');CacheStore::invalidateTag('content');
                     Audit::log('cms.template_builder_changed','ساختار قالب سایت تغییر کرد',(int)$user['id'],[
                         'site_id'=>SiteContext::id(),'action'=>$action,'template_key'=>$selectedKey
                     ]);

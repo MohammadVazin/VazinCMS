@@ -7,6 +7,19 @@ $identityName = is_array($currentUser) ? trim((string)($currentUser['identity_di
 $displayName = $identityName !== '' ? $identityName : (is_array($currentUser) ? (string)($currentUser['name'] ?? '') : '');
 $identityPicture = is_array($currentUser) ? (string)($currentUser['identity_picture_url'] ?? '') : '';
 $moduleNavigation = $currentUser ? \VazinCMS\ExtensionManager::adminNavigation() : [];
+// Translate fixed workspace titles before the template protects dynamic fields.
+$workspaceTitle = [
+    'admin-home' => 'پیشخوان',
+    'admin-support' => 'پیشخوان پشتیبانی',
+    'site-customizer' => 'هویت سایت',
+    'site-design' => 'طراحی سایت',
+    'site-canvas' => 'طراحی صفحه و آرشیو',
+    'template-builder' => 'قالب‌ساز',
+    'taxonomies' => 'دسته‌بندی‌ها و برچسب‌ها',
+    'widgets' => 'ابزارک‌ها',
+    'content-migration-wxr' => 'انتقال محتوا',
+    'standalone-tools' => \VazinCMS\UiLocale::t((string) ($title ?? 'مدیریت')),
+][$name ?? ''] ?? $title ?? null;
 ?>
 <!doctype html>
 <html lang="<?= Security::e(\VazinCMS\UiLocale::locale()) ?>" dir="<?= \VazinCMS\UiLocale::direction() ?>" data-theme="<?= Security::e($identityTheme) ?>">
@@ -14,7 +27,7 @@ $moduleNavigation = $currentUser ? \VazinCMS\ExtensionManager::adminNavigation()
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title><?= Security::e(($title ?? 'مدیریت') . ' · ' . $customerBrand) ?></title>
+  <title><?= Security::e(($workspaceTitle ?? 'مدیریت') . ' · ' . $customerBrand) ?></title>
   <script nonce="<?= Security::e(Security::cspNonce()) ?>">try{const t=localStorage.getItem('site-admin-theme');if(['light','dark','system'].includes(t))document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="preload" href="/assets/Vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/app.css">
@@ -40,7 +53,7 @@ $moduleNavigation = $currentUser ? \VazinCMS\ExtensionManager::adminNavigation()
       <header class="cms-admin-topbar">
         <div class="cms-topbar-heading">
           <button type="button" class="cms-nav-toggle" aria-expanded="false" aria-controls="admin-navigation" data-cms-nav-toggle aria-label="باز کردن منوی مدیریت">☰</button>
-          <div class="cms-breadcrumb"><span>فضای مدیریت</span><span aria-hidden="true">/</span><strong><?= Security::e((string)($title ?? 'پیشخوان')) ?></strong></div>
+          <div class="cms-breadcrumb"><span>فضای مدیریت</span><span aria-hidden="true">/</span><strong><?= Security::e((string)($workspaceTitle ?? 'پیشخوان')) ?></strong></div>
         </div>
         <div class="cms-topbar-actions">
           <a class="cms-preview-link" href="/" target="_blank" rel="noopener noreferrer">نمایش سایت ↗</a>

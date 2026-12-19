@@ -30,12 +30,27 @@ final class View
     {
         try {
             UiLocale::boot((string)($data['locale']??''));$settings=[];
+            $scopedView=false;
             try{
                 $viewDb=Database::connection();
-                if(SiteScopeMode::active($viewDb)){$settings=(new SiteScopedContentRepository($viewDb,SiteContext::id()))->settingsMap();}
+                $scopedView=SiteScopeMode::active($viewDb);
+                if($scopedView){$settings=(new SiteScopedContentRepository($viewDb,SiteContext::id()))->settingsMap();}
                 else{foreach($viewDb->query('SELECT setting_key,setting_value FROM cms_settings')->fetchAll() as $row)$settings[$row['setting_key']]=$row['setting_value'];}
             }catch(\Throwable){}
             $data+=['settings'=>$settings,'profile'=>$settings['site_profile']??'corporate','siteName'=>$settings['site_name']??'VazinCMS'];
+            $widgetAreas = [];
+            $widgetSidebar = match ($name) {
+                'shop', 'product-single' => 'shop_sidebar',
+                'taxonomy-archive', 'cms-archive' => 'blog_sidebar',
+                default => ($data['page']['content_type'] ?? '') === 'post' ? 'blog_sidebar' : 'page_sidebar',
+            };
+            try {
+                if ($scopedView && $name !== 'not-found' && empty($data['passwordRequired'])) {
+                    $widgetAreas = WidgetService::publicAreas($viewDb, SiteContext::id(), UiLocale::locale(), $widgetSidebar);
+                }
+            } catch (\Throwable) {
+                error_log('[VazinCMS] Widget display unavailable');
+            }
             $siteDesign=null;
             try{$siteDesign=(new SiteDesign(Database::connection(),SiteContext::id()))->publicState();}
             catch(\Throwable){/* Invalid or unavailable design never emits unsafe CSS. */}
@@ -63,6 +78,10 @@ final class View
             $viewName=$name;extract($data,EXTR_SKIP);$root=dirname(__DIR__);$appVersion=Version::current();
             $scope=get_defined_vars();
             $templates=ThemeManager::templates($viewName);
+            if ($widgetAreas) {
+                array_splice($templates['paths'], 2, 0, [$root . '/views/public/widget-footer.php']);
+                array_splice($templates['paths'], 1, 0, [$root . '/views/public/widget-announcement.php']);
+            }
             $html=LocalizedTemplate::render($templates['paths'],$scope,$templates['allowed_roots']);
             echo UiLocale::html($html);
         } catch (\Throwable $e) { throw $e; }

@@ -87,6 +87,7 @@ final class InstallationDatabase
                 (new SiteScopedContentWriter($pdo, 1))->saveSettings($ownerId, [
                     'site_name' => $siteName,
                     'default_locale' => $locale,
+                    'enabled_locales' => json_encode([$locale], JSON_THROW_ON_ERROR),
                 ]);
                 $pdo->prepare("INSERT INTO cms_pages(site_id, locale, slug, title, body, content_type, status,
                     editorial_state, is_home, author_id, published_at)
