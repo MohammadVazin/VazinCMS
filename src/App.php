@@ -104,6 +104,10 @@ final class App{
      header('X-Vazin-Cache: MISS');
    }
    if(str_starts_with($path,'/admin'))Access::authorizePath($path);
+   if($path==='/admin/updates'){
+     (new Controllers\OwnerUpdatesController())->handle();
+     return;
+   }
    if($ownerTool){
      switch($path){
        case '/admin/users': (new Controllers\OwnerAccountsController())->users();return;

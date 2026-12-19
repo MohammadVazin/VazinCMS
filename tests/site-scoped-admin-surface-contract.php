@@ -34,7 +34,7 @@ foreach($blocked as $path){
             'unexpected denial code '.$path);
     }
 }
-$ownerTools = ['backup','marketplace','design','layouts','template-builder','customizer',
+$ownerTools = ['backup','updates','marketplace','design','layouts','template-builder','customizer',
     'widgets','taxonomies','redirects','site-health','webhooks','kb','users','roles','profile'];
 foreach ($ownerTools as $tool) {
     $path = '/admin/' . $tool;

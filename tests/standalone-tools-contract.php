@@ -49,7 +49,7 @@ try {
     (new SiteScopedContentWriter($db, $site))->saveMenu(1, 'en', 'Unique navigation item', '/en', 10);
     $html = $request('menus');
     $check(str_contains($html, 'Unique navigation item'), 'sidebar must preserve menu rows');
-    foreach (['backup','marketplace','design','layouts','template-builder','customizer','widgets','taxonomies',
+    foreach (['backup','updates','marketplace','design','layouts','template-builder','customizer','widgets','taxonomies',
               'redirects','site-health','webhooks','kb','users','roles','profile'] as $name) {
         $check(str_contains($html, 'href="/admin/' . $name . '"'), 'owner navigation ' . $name);
     }

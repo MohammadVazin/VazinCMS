@@ -1,6 +1,7 @@
 <?php
 return [
  // Standalone workspace navigation and fixed page titles.
+ 'به‌روزرسانی هسته'=>'Core updates',
  'رفتن به محتوای اصلی'=>'Skip to main content',
  'ناوبری مدیریت'=>'Admin navigation',
  'پیشخوان VazinCMS'=>'VazinCMS dashboard',

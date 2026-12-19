@@ -55,7 +55,7 @@ $assert = static function (bool $ok, string $label) use (&$checks): void {
 $pdo = Database::connection();
 $restoreFile = $tmpDir . '/storage/portable-restore.sqlite';
 $pdo->exec('VACUUM INTO ' . $pdo->quote($restoreFile));
-$assert(Version::current() === '12.0.5', 'version_12_0_5');
+$assert(Version::current() === '12.0.6', 'version_12_0_6');
 
 // 1. Verify all 10 Schema v2 modules auto-discovered & active on fresh install
 ExtensionManager::reset();

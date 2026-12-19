@@ -13,6 +13,8 @@ if (is_array($currentUser) && class_exists(\VazinCMS\RoleManager::class)) {
 $workspaceMenu = $workspaceAdmin ? [
     'فضای کار' => [
         ['/admin', 'پیشخوان', '◫'],
+        ...(($currentUser['role'] ?? '') === 'owner' && ($scopedMenu || \VazinCMS\CoreUpdateBridge::configured())
+            ? [['/admin/updates', 'به‌روزرسانی هسته', '↻']] : []),
         ['/admin/site-health', 'سلامت سایت و کش', '⚡'],
     ],
     'محتوا و رسانه' => [

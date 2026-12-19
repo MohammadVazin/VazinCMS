@@ -26,6 +26,7 @@ $headings = [
     <?php else: ?><?= $t('Changes saved.', 'تغییرات ذخیره شد.') ?><?php endif; ?></p>
   <?php endif; ?>
   <?php if ($toolPath === '/admin/backup'): ?>
+    <p><a href="/admin/updates"><?= $t('Check for core updates', 'بررسی به‌روزرسانی هسته') ?></a></p>
     <div class="owner-columns">
       <section>
         <h2><?= $t('Download content', 'دریافت پشتیبان محتوا') ?></h2>
@@ -52,7 +53,7 @@ $headings = [
     <?php foreach ([
         'check' => $t('Check the installation', 'بررسی نصب'),
         'backup --offline' => $t('Save the entire site', 'ذخیرهٔ کل سایت'),
-        'upgrade --offline' => $t('Upgrade only from 12.0.4 to 12.0.5', 'ارتقا فقط از نسخهٔ ۱۲٫۰٫۴ به ۱۲٫۰٫۵'),
+        'upgrade --offline' => $t('Upgrade 12.0.4 or 12.0.5 to 12.0.6', 'ارتقای ۱۲٫۰٫۴ یا ۱۲٫۰٫۵ به ۱۲٫۰٫۶'),
         'rollback --snapshot=ID --offline' => $t('Roll back code and keep new data', 'بازگشت نسخه با حفظ داده‌های جدید'),
         'restore --snapshot=ID --offline' => $t('Replace the site with a full snapshot', 'جایگزینی کامل سایت از پشتیبان'),
     ] as $cmd => $label): ?>

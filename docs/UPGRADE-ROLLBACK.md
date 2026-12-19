@@ -1,13 +1,19 @@
 # Standalone backup, upgrade and recovery
 
-This procedure covers the official **12.0.4 → 12.0.5** ZIPs on a single standalone site using the default local SQLite database. It leaves the database schema unchanged. Fresh installation remains available through the [installer](../README.md). Managed deployments and external databases need their original deployment tools.
+This procedure covers the official **12.0.4 or 12.0.5 → 12.0.6** ZIPs on a single standalone site using the default local SQLite database. It leaves the database schema unchanged. Fresh installation remains available through the [installer](../README.md). Managed deployments and external databases need their original deployment tools.
+
+## Dashboard updates after 12.0.6
+
+Use the CLI below to reach 12.0.6 from an older supported release. From 12.0.6 onward, an eligible Linux installation can accept a verified later 12.0.x package through the dashboard. The PHP worker needs permission to write a private directory beside the installation. External storage, modified core files, custom database locations and managed deployments are excluded. The candidate must list the installed version and pin its exact published manifest in `supported_current_manifests`. Its database schema and migration files must match the installed release.
+
+Stop scheduled jobs and external writers before starting. If another request or database writer is active, wait for it to finish before retrying. Keep the snapshot ID and an independent external backup. The update uses a verified staged directory and retains the old directory as a full snapshot. If the switch is interrupted, keep the site offline and use the recovery instructions below.
 
 ## Before replacing a site
 
-1. Download the 12.0.5 ZIP and compare its SHA-256 with the published checksum before running any scripts. The internal manifest detects incomplete extraction and modified files. It does not authenticate whoever supplied the ZIP.
+1. Download the 12.0.6 ZIP and compare its SHA-256 with the published checksum before running any scripts. The internal manifest detects incomplete extraction and modified files. It does not authenticate whoever supplied the ZIP.
 2. Extract into a clean private folder alongside the installed site. Keep both that folder and the site's parent outside the web root. Only the installed site's `public/` directory should be exposed. Use the site owner's account. The installed directory must contain the original distribution plus `.env`, `storage/` and `public/uploads/`. The updater rejects local core edits, extra files outside those runtime paths, links, nonstandard storage settings and SQLite sidecars.
 3. Allow at least one full additional site copy for each operation, plus room for earlier snapshots. Back up the entire site to another protected device. Test restoring that copy independently. Local snapshots on the same disk cannot cover disk loss.
-4. Run the preview from the clean **12.0.5** folder, replacing the example site path. PHP CLI needs PDO SQLite and the extensions required by the standalone installer.
+4. Run the preview from the clean **12.0.6** folder, replacing the example site path. PHP CLI needs PDO SQLite and the extensions required by the standalone installer.
 
 ```sh
 php scripts/standalone-upgrade.php --site=/srv/my-site --action=check
@@ -15,7 +21,7 @@ php scripts/standalone-upgrade.php --site=/srv/my-site --action=check
 
 ## Backup and upgrade
 
-Stop web traffic, PHP workers, scheduled jobs and all other writers for this site. The `--offline` flag confirms that **you have already done this**. It does not stop any service. Keep the site offline through verification. Use the first command for an independent backup at either supported version. The second command also saves the pre-upgrade site automatically.
+Stop web traffic, PHP workers, scheduled jobs and all other writers for this site. The `--offline` flag confirms that **you have already done this**. It does not stop any service. Keep the site offline through verification. Use the first command for an independent backup on any supported version. The second command also saves the pre-upgrade site automatically.
 
 ```sh
 php scripts/standalone-upgrade.php --site=/srv/my-site --action=backup --offline
@@ -29,9 +35,9 @@ The command prepares and verifies a new directory, then uses two renames. The si
 
 ## Which recovery command to use
 
-From the same clean 12.0.5 folder, stop all writers again. Replace `SNAPSHOT_ID` with the appropriate ID. Choose **one** action.
+From the same clean 12.0.6 folder, stop all writers again. Replace `SNAPSHOT_ID` with the appropriate ID. Choose **one** action.
 
-- **Rollback** uses the code from a 12.0.4 snapshot with the current database, configuration and media. Edits made after the upgrade stay in place.
+- **Rollback** uses the code from a 12.0.4 or 12.0.5 snapshot with the current database, configuration and media. Edits made after the upgrade stay in place.
 - **Restore** replaces code and data with the selected point in time. Later edits will disappear from the active site. When replacing an existing site the command keeps it as a separate snapshot. It also supports a missing site directory when the private sibling snapshot store remains available.
 - **Recover** resolves a pending directory switch after interruption. Run it before doing any other operation. If it reports ambiguous state, keep the site offline and retain the entire recovery directory for review.
 

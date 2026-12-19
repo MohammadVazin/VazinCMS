@@ -20,5 +20,12 @@ if(in_array($iconMethod,['GET','HEAD'],true) &&
     header('X-Content-Type-Options: nosniff');
     return;
 }
+require_once dirname(__DIR__) . '/src/StandaloneWebUpdate.php';
+if (!VazinCMS\StandaloneWebUpdate::enter(dirname(__DIR__))) {
+    http_response_code(503);
+    header('Retry-After: 5');
+    header('Cache-Control: no-store');
+    return;
+}
 require dirname(__DIR__) . '/src/bootstrap.php';
 (new VazinCMS\App())->run();

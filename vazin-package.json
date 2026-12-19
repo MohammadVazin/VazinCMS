@@ -2,7 +2,7 @@
   "schema": 2,
   "product": "VazinCMS",
   "type": "vazincms",
-  "version": "12.0.5",
+  "version": "12.0.6",
   "minimum_php": "8.2",
   "entrypoint": "deploy/install.sh",
   "upgrade_only": false,
@@ -16,7 +16,8 @@
   "minimum_vazin_online": "16.8.27",
   "minimum_current_version": "12.0.4",
   "supported_current_versions": [
-    "12.0.4"
+    "12.0.4",
+    "12.0.5"
   ],
   "release_channel": "stable",
   "risk_level": "medium",
@@ -27,11 +28,16 @@
     "vazinpay": ">=21.4.1"
   },
   "release_notes": [
+    "12.0.6: owner dashboard updates for compatible official releases, with pre-update backup and verification.",
     "12.0.5: standalone owner dashboard, content restore, offline snapshots and upgrade from standalone 12.0.4, and editable WordPress imports.",
     "12.0.4: convert supported WordPress markup to editable CMS blocks and keep imported shortcodes as text.",
     "12.0.3: accept standard WordPress WXR exports that use the HTTPS namespace and clarify repeated uploads.",
     "12.0.2: browser installation for PHP hosting with a private setup key and shared SQLite provisioning.",
     "12.0.1: standalone SQLite installation from the release ZIP, plus safer portable backup recovery.",
     "VazinCMS 12.0.0 (Generation 12): Full WordPress Parity & Beyond — 27-Block Visual Studio with Block Patterns & Live Preview, Hierarchical Taxonomies (Categories, Tags & Custom Taxonomies), Multi-Location Hierarchical Menus, Dynamic Widget Areas, Safe Shortcodes & oEmbed (Aparat/YouTube/Vimeo), RSS 2.0 & JSON Feeds, WordPress-Grade Editorial RBAC Roles, Scheduled Auto-Publishing, Password-Protected Content, Live Theme Customizer, Curated Marketplace, 301/302 Redirects Hub, Site Health & Cache Diagnostics, Portable JSON Backup/Restore, Single Product & Course Detail Pages, and 16 Official Bundled Modules (+ Knowledge Base, Responsive Sliders, Sales Campaigns)."
-  ]
+  ],
+  "supported_current_manifests": {
+    "12.0.4": "e7653a45f9133cedca865f6f3a4962527164c92e8bcbe8ebd70cbc5649c87f72",
+    "12.0.5": "ff0c4d17fed6509579040a9c1b1fa8ed5f90a205ce21c44bc2e0fea4fb5433cc"
+  }
 }
