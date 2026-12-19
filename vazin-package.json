@@ -2,7 +2,7 @@
   "schema": 2,
   "product": "VazinCMS",
   "type": "vazincms",
-  "version": "12.0.6",
+  "version": "12.0.7",
   "minimum_php": "8.2",
   "entrypoint": "deploy/install.sh",
   "upgrade_only": false,
@@ -17,7 +17,8 @@
   "minimum_current_version": "12.0.4",
   "supported_current_versions": [
     "12.0.4",
-    "12.0.5"
+    "12.0.5",
+    "12.0.6"
   ],
   "release_channel": "stable",
   "risk_level": "medium",
@@ -28,6 +29,7 @@
     "vazinpay": ">=21.4.1"
   },
   "release_notes": [
+    "12.0.7: dashboard fixes and support for updating from the official 12.0.6 release.",
     "12.0.6: owner dashboard updates for compatible official releases, with pre-update backup and verification.",
     "12.0.5: standalone owner dashboard, content restore, offline snapshots and upgrade from standalone 12.0.4, and editable WordPress imports.",
     "12.0.4: convert supported WordPress markup to editable CMS blocks and keep imported shortcodes as text.",
@@ -38,6 +40,7 @@
   ],
   "supported_current_manifests": {
     "12.0.4": "e7653a45f9133cedca865f6f3a4962527164c92e8bcbe8ebd70cbc5649c87f72",
-    "12.0.5": "ff0c4d17fed6509579040a9c1b1fa8ed5f90a205ce21c44bc2e0fea4fb5433cc"
+    "12.0.5": "ff0c4d17fed6509579040a9c1b1fa8ed5f90a205ce21c44bc2e0fea4fb5433cc",
+    "12.0.6": "91101bbcc8a5e6c10b126735c957f2b041fb792751ab88d287b894798716333f"
   }
 }

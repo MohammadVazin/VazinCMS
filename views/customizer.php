@@ -1,81 +1,86 @@
 <?php
 declare(strict_types=1);
-use VazinCMS\Security;
-$vals = $designState['values'] ?? [];
+use VazinCMS\{Security, UiLocale};
+$t = static fn(string $fa, string $en): string => UiLocale::locale() === 'fa' ? $fa : $en;
 ?>
-<section class="admin-title">
-  <div>
-    <span class="eyebrow">طراحی زنده بدون کدنویسی</span>
-    <h1>سفارشی‌ساز زنده ظاهر (Live Customizer)</h1>
-    <p>رنگ برند، هویت بصری، قالب فعال و متغیرهای طراحی را تغییر دهید و هم‌زمان پیش‌نمایش زنده سایت را در دسکتاپ، تبلت و موبایل ببینید.</p>
-  </div>
-  <div class="title-actions">
-    <button type="button" class="button secondary" data-preview-width="100%">دسکتاپ</button>
-    <button type="button" class="button secondary" data-preview-width="768px">تبلت</button>
-    <button type="button" class="button secondary" data-preview-width="390px">موبایل</button>
-  </div>
-</section>
-
-<?php if (!empty($message)): ?><div class="alert success"><?= Security::e($message) ?></div><?php endif; ?>
-<?php if (!empty($error)): ?><div class="alert error"><?= Security::e($error) ?></div><?php endif; ?>
-
-<section style="display:grid;grid-template-columns:minmax(310px,380px) minmax(0,1fr);gap:1.25rem;align-items:start">
-  <div style="display:grid;gap:1rem">
-    <form class="card" method="post">
-      <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
-      <input type="hidden" name="action" value="save_design">
-      <h2>هویت و رنگ‌بندی زنده</h2>
-      <label>نام برند / سایت
-        <input name="site_name" value="<?= Security::e((string)($settings['site_name'] ?? 'VazinCMS')) ?>">
-      </label>
-      <label>شعار سایت
-        <input name="site_tagline" value="<?= Security::e((string)($settings['site_tagline'] ?? '')) ?>">
-      </label>
-      <label>رنگ اصلی برند
-        <input type="color" name="primary_color" value="<?= Security::e((string)($settings['primary_color'] ?? '#2457c5')) ?>">
-      </label>
-      <label>متن فوتر
-        <input name="footer_text" value="<?= Security::e((string)($settings['footer_text'] ?? '')) ?>">
-      </label>
-      <button type="submit" style="margin-top:.75rem;width:100%">ذخیره و به‌روزرسانی پیش‌نمایش</button>
-    </form>
-
-    <div class="card">
-      <h2>قالب‌های رسمی نصب‌شده</h2>
+<section class="panel cms-owner-tool stack">
+  <h1><?= $t('سفارشی‌سازی ظاهر', 'Customize appearance') ?></h1>
+  <?php if ($saved): ?><p role="status"><?= $t('تغییرات ذخیره شد.', 'Changes saved.') ?></p><?php endif ?>
+  <?php if ($error): ?>
+    <p role="alert"><?= $error === 'conflict'
+        ? $t('طرح قبلاً تغییر کرده است. صفحه را دوباره باز کنید.', 'The design has changed. Reload the page before saving.')
+        : $t('ذخیره نشد. نام سایت، خوانایی رنگ روی سفید و سازگاری قالب را بررسی کنید.', 'Could not save. Check the site name, color contrast against white and theme compatibility.') ?></p>
+  <?php endif ?>
+  <div class="owner-columns">
+    <section>
+      <h2><?= $t('هویت سایت','Site identity') ?></h2>
+      <?php if ($designState['enabled']): ?>
+        <p><?= $t('رنگ طرح اختصاصی بر رنگ اصلی سایت اولویت دارد.', 'The custom design overrides the base color.') ?></p>
+      <?php endif ?>
+      <form method="post" id="site-customizer">
+        <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
+        <input type="hidden" name="action" value="save_design">
+        <label><?= $t('نام سایت','Site name') ?>
+          <input name="site_name" dir="auto" required maxlength="160" value="<?= Security::e((string)($settings['site_name'] ?? 'VazinCMS')) ?>">
+        </label>
+        <label><?= $t('شعار سایت','Tagline') ?>
+          <input name="site_tagline" dir="auto" maxlength="240" value="<?= Security::e((string)($settings['site_tagline'] ?? '')) ?>">
+        </label>
+        <label><?= $t('رنگ اصلی','Base color') ?>
+          <input type="color" dir="ltr" name="primary_color" value="<?= Security::e((string)($settings['primary_color'] ?? '#3156d3')) ?>">
+        </label>
+        <label><?= $t('متن پابرگ','Footer text') ?>
+          <input name="footer_text" dir="auto" maxlength="500" value="<?= Security::e((string)($settings['footer_text'] ?? '')) ?>">
+        </label>
+        <button type="submit"><?= $t('ذخیره و نمایش تغییرات','Save and refresh preview') ?></button>
+      </form>
+      <nav class="actions">
+        <a href="/admin/design"><?= $t('طراحی سایت','Site design') ?></a>
+        <a href="/admin/template-builder"><?= $t('قالب‌ساز','Template builder') ?></a>
+      </nav>
+    </section>
+    <section>
+      <h2><?= $t('قالب‌های همراه سایت','Bundled themes') ?></h2>
       <?php foreach ($themes as $th): ?>
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border,#dce3ee)">
+        <div class="owner-row">
           <div>
-            <strong><?= Security::e((string)($th['name'] ?? $th['extension_key'])) ?></strong><br>
-            <small class="muted">نسخه <?= Security::e((string)($th['version'] ?? '1.0.0')) ?></small>
+            <strong><bdi><?= Security::e((string)($th['name'] ?? $th['extension_key'])) ?></bdi></strong>
+            <bdi dir="ltr"><?= Security::e((string)$th['version']) ?></bdi>
           </div>
-          <?php if (!empty($th['is_active'])): ?>
-            <span class="badge success">قالب فعال</span>
-          <?php else: ?>
-            <form method="post" style="display:inline">
+          <?php if ($th['status'] === 'active'): ?>
+            <strong><?= $t('قالب فعال','Active theme') ?></strong>
+          <?php elseif ($th['status'] !== 'inactive' || $th['compatibility_errors']): ?>
+            <span><?= $t('ناسازگار','Incompatible') ?></span>
+          <?php elseif ($user['role'] === 'owner'): ?>
+            <form method="post">
               <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
               <input type="hidden" name="action" value="activate_theme">
               <input type="hidden" name="theme_key" value="<?= Security::e((string)$th['extension_key']) ?>">
-              <button type="submit" class="button secondary">فعال‌سازی</button>
+              <button type="submit"><?= $t('انتخاب قالب','Use theme') ?></button>
             </form>
-          <?php endif; ?>
+          <?php endif ?>
         </div>
-      <?php endforeach; ?>
-      <div style="margin-top:.75rem;display:flex;gap:.5rem;flex-wrap:wrap">
-        <a class="button ghost" href="/admin/design">توکن‌های پیشرفته طراحی</a>
-        <a class="button ghost" href="/admin/template-builder">قالب‌ساز هدر و فوتر</a>
-      </div>
+      <?php endforeach ?>
+      <a href="/admin/marketplace"><?= $t('بازار افزونه‌ها','Extension marketplace') ?></a>
+    </section>
+  </div>
+  <div class="owner-row">
+    <h2><?= $t('پیش‌نمایش سایت ذخیره‌شده','Saved site preview') ?></h2>
+    <div class="actions">
+      <button type="button" data-preview-width="100%" aria-pressed="true"><?= $t('دسکتاپ','Desktop') ?></button>
+      <button type="button" data-preview-width="768px" aria-pressed="false"><?= $t('تبلت','Tablet') ?></button>
+      <button type="button" data-preview-width="390px" aria-pressed="false"><?= $t('موبایل','Mobile') ?></button>
     </div>
   </div>
-
-  <div class="card" style="padding:.75rem;text-align:center;overflow-x:auto">
-    <iframe id="vz-live-frame" src="/?preview=1" title="پیش‌نمایش زنده سایت" style="width:100%;height:720px;border:1px solid var(--border,#dce3ee);border-radius:14px;background:#fff;transition:width .25s ease"></iframe>
-  </div>
+  <iframe id="vz-live-frame" src="/?preview=1" title="<?= $t('پیش‌نمایش سایت','Site preview') ?>"
+          style="width:100%;max-width:100%;height:640px;border:1px solid var(--cms-w-line);border-radius:var(--v-ui-radius-md,12px);margin-inline:auto"></iframe>
 </section>
 <script nonce="<?= Security::e(Security::cspNonce()) ?>">
-document.querySelectorAll('[data-preview-width]').forEach(btn => {
+const previewButtons = document.querySelectorAll('[data-preview-width]');
+previewButtons.forEach(btn => {
   btn.addEventListener('click', () => {
-    const f = document.getElementById('vz-live-frame');
-    if (f) f.style.width = btn.dataset.previewWidth || '100%';
+    document.getElementById('vz-live-frame').style.width = btn.dataset.previewWidth;
+    previewButtons.forEach(item => item.setAttribute('aria-pressed', String(item === btn)));
   });
 });
 </script>

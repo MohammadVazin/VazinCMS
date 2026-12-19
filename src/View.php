@@ -18,6 +18,7 @@ final class View
                 UiLocale::boot(null,is_array($currentUser)?(string)($currentUser['identity_locale']??''):null,$brandDefault);
                 $customerBrand=SiteBrand::name();$openAdvisoryCount=$currentUser?ContentAdvisoryService::openCount():0;
             }
+            if ($currentUser || $name === 'login') UiLocale::adminLabels();
             extract($data, EXTR_SKIP);
             $root = dirname(__DIR__);$appVersion = Version::current();
             $scope=get_defined_vars();

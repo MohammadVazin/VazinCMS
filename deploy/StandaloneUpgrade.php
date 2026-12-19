@@ -13,10 +13,11 @@ use Throwable;
  */
 final class StandaloneUpgrade
 {
-    public const VERSION = '12.0.6';
+    public const VERSION = '12.0.7';
     public const SOURCES = [
         '12.0.4' => 'e7653a45f9133cedca865f6f3a4962527164c92e8bcbe8ebd70cbc5649c87f72',
         '12.0.5' => 'ff0c4d17fed6509579040a9c1b1fa8ed5f90a205ce21c44bc2e0fea4fb5433cc',
+        '12.0.6' => '91101bbcc8a5e6c10b126735c957f2b041fb792751ab88d287b894798716333f',
     ];
     private string $target = self::VERSION;
     private array $sources = self::SOURCES;

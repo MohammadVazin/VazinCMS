@@ -5,7 +5,7 @@ namespace VazinCMS\Controllers;
 
 use InvalidArgumentException;
 use Throwable;
-use VazinCMS\{Access, Audit, Auth, BlueprintManager, CacheStore, Database, ExtensionManager, PageCacheService, PortableBackupService, PublicationScheduler, RedirectManager, RuntimePaths, Security, SiteContext, SiteDesign, SiteScopeMode, UpdateFeedService, Version, View, Webhook};
+use VazinCMS\{Access, Audit, Auth, BlueprintManager, CacheStore, Database, DatabaseTransaction, ExtensionManager, PageCacheService, PortableBackupService, PublicationScheduler, RedirectManager, RuntimePaths, Security, SiteContext, SiteDesign, SiteScopeMode, Version, View, Webhook};
 
 final class PlatformToolsController
 {
@@ -13,65 +13,118 @@ final class PlatformToolsController
     {
         $user = Auth::requireUser(['owner', 'admin']);
         $pdo = Database::connection();
-        $siteId = SiteContext::id();
-        $designService = new SiteDesign($pdo, $siteId);
+        header('Cache-Control: no-store');
+        if (SiteScopeMode::active($pdo)) {
+            http_response_code(403);
+            return;
+        }
+        $actor = (int) $user['id'];
+        $designService = new SiteDesign($pdo, SiteContext::id());
+        $designState = $designService->read($actor);
+        $themes = array_values(array_filter(ExtensionManager::all(), static fn(array $ext): bool =>
+            $ext['extension_type'] === 'theme' && $ext['source'] === 'bundled' && $ext['status'] !== 'removed'));
+        $settings = $pdo->query("SELECT setting_key, setting_value FROM cms_settings
+            WHERE setting_key IN ('site_name','site_tagline','primary_color','footer_text')")->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $limits = ['site_name' => 160, 'site_tagline' => 240, 'primary_color' => 7, 'footer_text' => 500];
         $error = null;
-        $message = isset($_GET['saved']) ? 'ظاهر و استایل زنده سایت با موفقیت ذخیره شد.' : null;
+        $saved = isset($_GET['saved']);
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            Security::verifyCsrf();
+            $saved = false;
             try {
-                $action = (string) ($_POST['action'] ?? 'save_design');
-                if ($action === 'activate_theme' && !SiteScopeMode::active($pdo) && ($user['role'] ?? '') === 'owner') {
+                Security::verifyCsrf();
+            } catch (Throwable) {
+                http_response_code(419);
+                View::render('error', ['title' => 'درخواست نامعتبر', 'message' => 'فرم را دوباره باز کنید.']);
+                return;
+            }
+            try {
+                $action = $_POST['action'] ?? 'save_design';
+                if ($action === 'activate_theme') {
+                    if ($user['role'] !== 'owner') {
+                        http_response_code(403);
+                        return;
+                    }
                     $themeKey = strtolower(trim((string) ($_POST['theme_key'] ?? '')));
+                    if (!in_array($themeKey, array_column($themes, 'extension_key'), true)) {
+                        throw new InvalidArgumentException('invalid_theme');
+                    }
                     ExtensionManager::activate($themeKey);
-                    Audit::log('cms.theme_switched', 'قالب فعال سایت تغییر کرد', (int) $user['id'], ['theme' => $themeKey]);
-                } else {
-                    foreach (['primary_color', 'site_name', 'site_tagline', 'footer_text'] as $settingKey) {
-                        if (isset($_POST[$settingKey]) && !SiteScopeMode::active($pdo)) {
-                            $val = trim((string) $_POST[$settingKey]);
-                            $pdo->prepare('INSERT INTO cms_settings(setting_key, setting_value) VALUES(:k, :v) ON CONFLICT(setting_key) DO UPDATE SET setting_value=:v2, updated_at=CURRENT_TIMESTAMP')->execute(['k' => $settingKey, 'v' => $val, 'v2' => $val]);
+                } elseif ($action === 'save_design' && isset($_POST['design_values'])) {
+                    // The advanced design owns a separate, versioned transaction.
+                    // Never overwrite stale edits with a version read during POST.
+                    if (!is_array($_POST['design_values']) || array_intersect_key($_POST, $limits)) {
+                        throw new InvalidArgumentException('invalid_design');
+                    }
+                    $designService->save($actor, $_POST['design_values'], (string) ($_POST['design_version'] ?? ''));
+                } elseif ($action === 'save_design') {
+                    $changes = [];
+                    foreach ($limits as $key => $limit) {
+                        if (!is_string($_POST[$key] ?? null) || mb_strlen($_POST[$key]) > $limit) {
+                            throw new InvalidArgumentException('invalid_customizer_field');
                         }
+                        $changes[$key] = trim($_POST[$key]);
                     }
-                    if (isset($_POST['design_values']) && is_array($_POST['design_values'])) {
-                        $current = $designService->editorState();
-                        $designService->save((int) $user['id'], $_POST['design_values'], (string) ($current['revision'] ?? ''));
+                    $settings = $changes;
+                    if ($changes['site_name'] === '') {
+                        throw new InvalidArgumentException('invalid_site_name');
                     }
+                    SiteDesign::validate(['primary' => $changes['primary_color']] + SiteDesign::defaults());
+                    DatabaseTransaction::immediate($pdo, static function () use ($pdo, $changes): void {
+                        $write = $pdo->prepare('INSERT INTO cms_settings(setting_key,setting_value) VALUES(?,?)
+                            ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=CURRENT_TIMESTAMP');
+                        foreach ($changes as $key => $value) {
+                            $write->execute([$key, $value]);
+                        }
+                    });
+                } else {
+                    throw new InvalidArgumentException('invalid_customizer_action');
+                }
+                try {
                     CacheStore::invalidateTag('settings');
                     PageCacheService::flushAll();
-                    Audit::log('cms.customizer_saved', 'تنظیمات سفارشی‌ساز زنده ذخیره شد', (int) $user['id']);
+                    if ($action === 'activate_theme') {
+                        Audit::log('cms.theme_switched', 'قالب فعال سایت تغییر کرد', $actor, ['theme' => $themeKey]);
+                    } else {
+                        Audit::log('cms.customizer_saved', 'تنظیمات سفارشی‌ساز زنده ذخیره شد', $actor);
+                    }
+                } catch (Throwable) {
+                    error_log('[VazinCMS customizer] post-save cache or audit unavailable');
                 }
-                header('Location: /admin/customizer?saved=1');
+                header('Location: /admin/customizer?saved=1', true, 303);
                 return;
             } catch (Throwable $e) {
-                $error = $e->getMessage();
+                $error = $e->getMessage() === 'design_changed' ? 'conflict' : 'invalid';
+                http_response_code($error === 'conflict' ? 409 : 422);
             }
         }
 
-        $settings = [];
-        if (!SiteScopeMode::active($pdo)) {
-            foreach ($pdo->query('SELECT setting_key, setting_value FROM cms_settings')->fetchAll(\PDO::FETCH_ASSOC) as $r) {
-                $settings[$r['setting_key']] = $r['setting_value'];
-            }
-        }
-        $designState = $designService->editorState();
-        $themes = array_values(array_filter(ExtensionManager::all(), static fn(array $ext): bool => ($ext['extension_type'] ?? '') === 'theme'));
-        $title = 'سفارشی‌ساز زنده ظاهر (Live Customizer)';
-        View::render('customizer', compact('user', 'settings', 'designState', 'themes', 'error', 'message', 'title'));
+        $title = 'سفارشی‌سازی ظاهر';
+        View::render('customizer', compact('user', 'settings', 'designState', 'themes', 'error', 'saved', 'title'));
     }
 
     public function marketplace(): void
     {
         $user = Auth::requireUser(['owner', 'admin']);
         $pdo = Database::connection();
-        $error = null;
-        $message = isset($_GET['saved']) ? 'عملیات مارکت‌پلیس با موفقیت انجام شد.' : null;
+        header('Cache-Control: no-store');
+        $error = false;
+        $saved = isset($_GET['saved']);
+        $canManage = $user['role'] === 'owner' && !SiteScopeMode::active($pdo);
 
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !SiteScopeMode::active($pdo)) {
-            if (($user['role'] ?? '') !== 'owner') {
-                $error = 'فقط مالک اصلی اجازه نصب یا تغییر وضعیت بسته‌ها را دارد.';
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $saved = false;
+            if (!$canManage) {
+                http_response_code(403);
+                return;
             } else {
-                Security::verifyCsrf();
+                try {
+                    Security::verifyCsrf();
+                } catch (Throwable) {
+                    http_response_code(419);
+                    View::render('error', ['title' => 'درخواست نامعتبر', 'message' => 'فرم را دوباره باز کنید.']);
+                    return;
+                }
                 try {
                     $action = (string) ($_POST['action'] ?? '');
                     $key = strtolower(trim((string) ($_POST['extension_key'] ?? '')));
@@ -81,21 +134,24 @@ final class PlatformToolsController
                         ExtensionManager::deactivate($key);
                     } elseif ($action === 'install_zip') {
                         ExtensionManager::installUploadedFile((array) ($_FILES['package'] ?? []));
+                    } else {
+                        throw new InvalidArgumentException('invalid_marketplace_action');
                     }
+                    CacheStore::invalidateTag('settings');
                     PageCacheService::flushAll();
-                    header('Location: /admin/marketplace?saved=1');
+                    header('Location: /admin/marketplace?saved=1', true, 303);
                     return;
-                } catch (Throwable $e) {
-                    $error = $e->getMessage();
+                } catch (Throwable) {
+                    http_response_code(422);
+                    $error = true;
                 }
             }
         }
 
-        $extensions = ExtensionManager::all();
+        $extensions = array_filter(ExtensionManager::all(), static fn(array $ext): bool => $ext['status'] !== 'removed');
         $blueprints = BlueprintManager::catalog();
-        $updateStatus = UpdateFeedService::refresh($pdo);
-        $title = 'مارکت‌پلیس ماژول‌ها، قالب‌ها و کیت‌ها';
-        View::render('marketplace', compact('user', 'extensions', 'blueprints', 'updateStatus', 'error', 'message', 'title'));
+        $title = 'بازار افزونه‌ها';
+        View::render('marketplace', compact('user', 'extensions', 'blueprints', 'canManage', 'error', 'saved', 'title'));
     }
 
     public function redirects(): void
@@ -163,15 +219,23 @@ final class PlatformToolsController
             }
         }
 
+        $extensions = ['sodium','openssl','curl','zip'];
+        $missing = array_filter($extensions, static fn(string $name): bool => !extension_loaded($name));
+        $writable = is_writable(RuntimePaths::storage()) && is_writable(RuntimePaths::uploads());
+        $cache = PageCacheService::enabled();
         $checks = [
-            ['label' => 'نسخه هسته VazinCMS', 'status' => 'good', 'detail' => 'v' . Version::current() . ' (معماری میکروکرنل نسل ۱۲)'],
+            ['label' => 'نسخه هسته VazinCMS', 'status' => 'good', 'detail' => Version::current()],
             ['label' => 'نسخه مفسر PHP', 'status' => version_compare(PHP_VERSION, '8.2.0', '>=') ? 'good' : 'critical', 'detail' => PHP_VERSION],
             ['label' => 'درایور پایگاه‌داده فعال', 'status' => 'good', 'detail' => strtoupper((string) $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME))],
-            ['label' => 'رمزنگاری Ed25519 / Sodium & OpenSSL', 'status' => (extension_loaded('sodium') && extension_loaded('openssl')) ? 'good' : 'warning', 'detail' => extension_loaded('sodium') ? 'فعال و تاییدشده' : 'نیازمند بررسی'],
-            ['label' => 'کش تمام‌صفحه لبه (PageCacheService)', 'status' => PageCacheService::enabled() ? 'good' : 'warning', 'detail' => PageCacheService::enabled() ? 'فعال (پاسخ‌دهی زیر ۵ میلی‌ثانیه)' : 'غیرفعال در محیط فعلی'],
-            ['label' => 'فضای ذخیره‌سازی و رسانه قابل نوشتن', 'status' => (is_writable(RuntimePaths::storage()) && is_writable(RuntimePaths::uploads())) ? 'good' : 'critical', 'detail' => 'ایزوله خارج از ریشه وب عمومی'],
-            ['label' => 'سندباکس مجوزدهی ماژول‌ها (CapabilityGuard)', 'status' => 'good', 'detail' => '۱۵ سطح دسترسی مجزا + مسدودساز SSRF فعال'],
+            ['label' => 'افزونه‌های موردنیاز', 'status' => $missing ? 'warning' : 'good', 'detail' => implode(', ', $missing ?: $extensions)],
+            ['label' => 'کش تمام‌صفحه', 'status' => $cache ? 'good' : 'warning', 'detail' => $cache ? 'فعال' : 'غیرفعال'],
+            ['label' => 'فضای ذخیره‌سازی و رسانه قابل نوشتن', 'status' => $writable ? 'good' : 'critical', 'detail' => $writable ? 'آماده' : 'نیازمند بررسی'],
         ];
+        if (($user['role'] ?? '') === 'owner' && \VazinCMS\CoreUpdateBridge::configured()) {
+            $ready = \VazinCMS\CoreUpdateBridge::available();
+            $checks[] = ['label'=>'ارتباط با سرویس ارتقا', 'status'=>$ready ? 'good' : 'warning',
+                'detail'=>$ready ? 'آماده' : 'نیازمند بررسی'];
+        }
         $goodCount = count(array_filter($checks, static fn(array $c): bool => $c['status'] === 'good'));
         $score = (int) round(($goodCount / max(1, count($checks))) * 100);
 
@@ -243,39 +307,64 @@ final class PlatformToolsController
     public function backup(): void
     {
         $user = Auth::requireUser(['owner', 'admin']);
+        header('Cache-Control: no-store, private');
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        if (!in_array($method, ['GET', 'POST'], true)) {
+            http_response_code(405);
+            header('Allow: GET, POST');
+            return;
+        }
         $pdo = Database::connection();
         $siteId = SiteContext::id();
         $error = null;
-        $message = null;
+        $stats = $_SESSION['backup_result'] ?? null;
+        unset($_SESSION['backup_result']);
 
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            Security::verifyCsrf();
-            $action = (string) ($_POST['action'] ?? '');
+        if ($method === 'POST') {
+            $stats = null;
+            $action = $_POST['action'] ?? '';
             try {
+                Security::verifyCsrfToken(is_string($_POST['_csrf'] ?? null) ? $_POST['_csrf'] : '');
                 if ($action === 'export_json') {
-                    $bundle = PortableBackupService::exportBundle($pdo, $siteId);
+                    $json = json_encode(PortableBackupService::exportBundle($pdo, $siteId),
+                        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
                     Audit::log('cms.backup_exported', 'خروجی پرتابل سایت دریافت شد', (int) $user['id']);
                     header('Content-Type: application/json; charset=utf-8');
                     header('Content-Disposition: attachment; filename="vazincms-export-' . gmdate('Ymd-His') . '.json"');
-                    echo json_encode($bundle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+                    echo $json;
                     return;
                 }
-                if ($action === 'import_json') {
-                    $file = $_FILES['backup_file'] ?? null;
-                    if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-                        throw new InvalidArgumentException('فایل پشتیبان JSON انتخاب نشده است.');
-                    }
-                    $raw = (string) file_get_contents((string) $file['tmp_name']);
-                    $stats = PortableBackupService::importBundle($pdo, $siteId, $raw, (int) $user['id']);
-                    Audit::log('cms.backup_imported', 'بسته پشتیبان پرتابل درون‌ریزی شد', (int) $user['id'], $stats);
-                    $message = sprintf('درون‌ریزی موفق: %d صفحه/نوشته جدید، %d دسته‌بندی و %d تغییرمسیر بازیابی شد.', $stats['pages'], $stats['categories'], $stats['redirects']);
+                $file = $_FILES['backup_file'] ?? [];
+                $limit = 10 * 1024 * 1024;
+                if ($action !== 'import_json' || ($_POST['confirm'] ?? null) !== '1'
+                    || ($file['error'] ?? null) !== UPLOAD_ERR_OK || ($file['size'] ?? 0) > $limit
+                    || !is_string($file['tmp_name'] ?? null) || !is_uploaded_file($file['tmp_name'])) {
+                    throw new InvalidArgumentException('Invalid content restore request');
                 }
+                $raw = file_get_contents($file['tmp_name'], false, null, 0, $limit + 1);
+                if ($raw === false) throw new InvalidArgumentException('Unreadable content backup');
+                $stats = PortableBackupService::importBundle($pdo, $siteId, $raw, (int)$user['id'], true);
+                try {
+                    Audit::log('cms.backup_imported', 'بسته پشتیبان پرتابل درون‌ریزی شد', (int) $user['id'], $stats);
+                } catch (Throwable) {
+                    // The import transaction has committed. Do not invite a second restore.
+                    error_log('[VazinCMS] Content restored but audit entry unavailable');
+                }
+                $_SESSION['backup_result'] = $stats;
+                header('Location: /admin/backup', true, 303);
+                return;
             } catch (Throwable $e) {
-                $error = $e->getMessage();
+                if (http_response_code() === 419) {
+                    $error = 'expired';
+                } else {
+                    http_response_code($e instanceof InvalidArgumentException ? 422 : 500);
+                    $error = $action === 'export_json' ? 'export' : 'restore';
+                    error_log('[VazinCMS] Content backup: ' . get_class($e));
+                }
             }
         }
 
-        $title = 'پشتیبان‌گیری، خروجی و بازیابی پرتابل';
-        View::render('backup', compact('user', 'error', 'message', 'title'));
+        $title = 'پشتیبان‌گیری، بازیابی و ارتقا';
+        View::render('backup', compact('user', 'error', 'stats', 'title'));
     }
 }

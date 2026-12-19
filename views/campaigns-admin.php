@@ -6,14 +6,14 @@ use VazinCMS\Security;
   <div>
     <span class="eyebrow">ماژول بازاریابی و افزایش نرخ تبدیل (vazin-campaigns)</span>
     <h1>کمپین‌های فروش، جشنواره‌ها و شمارش معکوس</h1>
-    <p>کمپین فروش زمان‌دار با کد تخفیف بسازید و با بلوک <code>vazin-campaigns/countdown</code> یا شورت‌کد <code>[countdown]</code> نمایش دهید.</p>
+    <p>کمپین فروش زمان‌دار با کد تخفیف بسازید و با بلوک <code dir="ltr">vazin-campaigns/countdown</code> یا شورت‌کد <code dir="ltr">[countdown]</code> نمایش دهید.</p>
   </div>
   <span class="metric"><b><?= count($campaigns) ?></b> کمپین فعال</span>
 </section>
 <?php if (!empty($message)): ?><div class="alert success"><?= Security::e($message) ?></div><?php endif; ?>
 <?php if (!empty($error)): ?><div class="alert error"><?= Security::e($error) ?></div><?php endif; ?>
 
-<section class="grid two">
+<section class="grid two cms-promotion-tools">
   <form class="card" method="post">
     <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
     <h2>ایجاد کمپین جشنواره جدید</h2>

@@ -19,13 +19,13 @@ sort($expectedKeys);
 $actualKeys = array_keys($manifest);
 sort($actualKeys);
 $check($actualKeys === $expectedKeys, 'Package manifest keys are not exact.');
-$check(($manifest['version'] ?? null) === '12.0.6', 'Manifest version must be 12.0.6.');
+$check(($manifest['version'] ?? null) === '12.0.7', 'Manifest version must be 12.0.7.');
 $check(($manifest['entrypoint'] ?? null) === 'deploy/install.sh', 'Entrypoint is not selected.');
 $check(($manifest['supports_fresh_install'] ?? null) === true, 'v12 must support standalone fresh install.');
 $check(($manifest['managed_site_upgrade_contract'] ?? null) === 'disabled', 'Managed upgrades must be disabled.');
 $check($manifest['compatible_targets'] === ['standalone'], 'Only standalone sites are supported.');
 $check($manifest['minimum_current_version'] === '12.0.4'
-    && $manifest['supported_current_versions'] === ['12.0.4', '12.0.5'], 'Unsupported upgrade route advertised.');
+    && $manifest['supported_current_versions'] === ['12.0.4', '12.0.5', '12.0.6'], 'Unsupported upgrade route advertised.');
 
 $installer = (string) file_get_contents($root . '/deploy/install.sh');
 foreach ([

@@ -125,6 +125,16 @@ final class App{
    }
    if($this->dispatchCore($path))return;
    if(ExtensionRuntime::dispatch($method,$path))return;
+   // Some dedicated single-site installs predate the protected SEO/import
+   // registrations. Use the same core controllers if no module handled the URL.
+   // Do not change the module registry, public routes or tenant permissions.
+   if(in_array($path,['/admin/content-migration','/admin/seo'],true)
+       && !SiteScopedRuntimePolicy::scopedMode(Database::connection())){
+     if(!in_array($method,['GET','POST'],true)){header('Allow: GET, POST');http_response_code(405);return;}
+     Auth::requireUser(['owner']);
+     if($path==='/admin/content-migration'){(new Controllers\ContentMigrationController())->index();return;}
+     (new Controllers\SeoController())->index();return;
+   }
    $redirect=RedirectManager::resolve(Database::connection(),$path);if($redirect){http_response_code((int)$redirect['status_code']);header('Location: '.(string)$redirect['target_url']);return;}
    $this->notFound();
   }catch(Throwable $e){

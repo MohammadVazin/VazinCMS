@@ -109,9 +109,19 @@ final class OwnerUpdatesController
                 }
                 $release = $cached['release'];
                 if ($ready && self::newer($release['version'], $current)) {
-                    $offerToken = bin2hex(random_bytes(24));
-                    $_SESSION['core_offer'] = ['token'=>$offerToken, 'release'=>$release,
-                        'until'=>time()+900, 'from'=>$current];
+                    // A second tab must not invalidate an identical, unexpired offer.
+                    // POST consumes it under the session lock, even on a failed install.
+                    $offer = $_SESSION['core_offer'] ?? null;
+                    if (!is_array($offer) || !is_string($offer['token'] ?? null)
+                        || ($offer['until'] ?? 0) <= time() || ($offer['from'] ?? null) !== $current
+                        || ($offer['release'] ?? null) !== $release) {
+                        $offer = ['token'=>bin2hex(random_bytes(24)), 'release'=>$release,
+                            'until'=>time()+900, 'from'=>$current];
+                        $_SESSION['core_offer'] = $offer;
+                    }
+                    $offerToken = $offer['token'];
+                } else {
+                    unset($_SESSION['core_offer']);
                 }
             } catch (Throwable) {
                 unset($_SESSION['core_offer'], $_SESSION['update_check']);

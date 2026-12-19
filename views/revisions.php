@@ -25,5 +25,5 @@ $pageFilter=(int)($pageFilter??0);$error=$error??null;
  </div>
 </article>
 <?php endforeach;?>
-<?php if(!$revisions):?><div class="empty-state"><b>هنوز نسخه‌ای در این فهرست وجود ندارد</b><p>پس از ذخیرهٔ تغییرات یک صفحه، نسخهٔ قبلی در اینجا ظاهر می‌شود.</p></div><?php endif;?>
+<?php if(!$revisions):?><div class="empty-state"><b>هنوز نسخه‌ای در این فهرست وجود ندارد</b><p>پس از ذخیرهٔ تغییرات یک صفحه، نسخهٔ قبلی در اینجا ظاهر می‌شود.</p><a class="button secondary" href="/admin/pages?type=all">بازگشت به محتوا</a></div><?php endif;?>
 </section>

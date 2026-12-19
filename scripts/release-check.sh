@@ -5,7 +5,7 @@ VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]
-[[ "$VERSION" == "12.0.6" ]]
+[[ "$VERSION" == "12.0.7" ]]
 
 php "$ROOT/scripts/generate-manifest.php" --check
 (cd "$ROOT" && sha256sum -c MANIFEST.sha256 >/dev/null)
@@ -15,7 +15,7 @@ import json, sys
 m = json.load(open(sys.argv[1], encoding='utf-8'))
 version = sys.argv[2]
 assert m['schema'] == 2 and m['product'] == 'VazinCMS' and m['type'] == 'vazincms'
-assert m['version'] == version == '12.0.6'
+assert m['version'] == version == '12.0.7'
 assert m['minimum_php'] == '8.2' and m['supports_fresh_install'] is True
 assert m['requires'] == {}
 PY
@@ -70,6 +70,9 @@ php "$ROOT/tests/standalone-tools-contract.php"
 php "$ROOT/tests/standalone-web-update-contract.php"
 php "$ROOT/tests/official-update-source-contract.php"
 php "$ROOT/tests/owner-updates-contract.php"
+php "$ROOT/tests/dashboard-overview-contract.php"
+php "$ROOT/tests/managed-appearance-contract.php"
+php "$ROOT/tests/dashboard-language-contract.php"
 php "$ROOT/tests/owner-accounts-contract.php"
 php "$ROOT/tests/owner-webhooks-contract.php"
 php "$ROOT/tests/site-appearance-standalone-contract.php"

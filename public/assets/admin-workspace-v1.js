@@ -10,12 +10,14 @@
   const mobile = () => window.matchMedia('(max-width:960px)').matches;
   const normalized = text => String(text || '')
     .toLocaleLowerCase().normalize('NFKC')
-    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').trim();
+    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/[\u064B-\u065F\u0640]/g, '').replace(/[\s\u200C\u200D]+/g, '');
   let lastFocused = null;
 
   const setOpen = open => {
     const shouldOpen = Boolean(open && mobile());
     sidebar.classList.toggle('is-open', shouldOpen);
+    sidebar.inert = mobile() && !shouldOpen;
     toggle.setAttribute('aria-expanded', String(shouldOpen));
     scrim.hidden = !shouldOpen;
     document.body.classList.toggle('cms-nav-modal-open', shouldOpen);
@@ -34,9 +36,13 @@
   sidebar.addEventListener('click', event => {
     if (mobile() && event.target.closest('a[href]')) setOpen(false);
   });
-  window.addEventListener('resize', () => {
+  // A translated-offscreen sidebar must not receive focus behind the page.
+  const syncSidebar = () => {
     if (!mobile() && sidebar.classList.contains('is-open')) setOpen(false);
-  });
+    sidebar.inert = mobile() && !sidebar.classList.contains('is-open');
+  };
+  window.addEventListener('resize', syncSidebar);
+  syncSidebar();
 
   const groups = Array.from(sidebar.querySelectorAll('.cms-nav-group'));
   const empty = sidebar.querySelector('[data-cms-menu-empty]');
@@ -47,7 +53,7 @@
     groups.forEach(group => {
       let visibleInGroup = 0;
       group.querySelectorAll('a.cms-nav-link').forEach(link => {
-        const matched = normalized(link.textContent).includes(q);
+        const matched = normalized(link.textContent + ' ' + (link.dataset.searchTerms || '')).includes(q);
         link.hidden = !matched;
         visibleInGroup += matched ? 1 : 0;
       });

@@ -6,6 +6,7 @@ final class UiLocale
 {
     private static string $locale='en';
     private static array $map=[];
+    private static bool $admin=false;
     private static string $protectionNonce='';
     private static array $protected=[];
     private const MESSAGES=[
@@ -75,6 +76,7 @@ final class UiLocale
 
     public static function boot(?string $route=null,?string $identity=null,?string $brandDefault=null):void
     {
+        self::$admin=false;
         self::$locale=self::detect($route,$identity,$brandDefault);
         self::$protectionNonce=bin2hex(random_bytes(16));self::$protected=[];
         $file=dirname(__DIR__).'/languages/ui-'.self::$locale.'.php';
@@ -87,6 +89,14 @@ final class UiLocale
             'ar'=>['منو'=>'القائمة','مدیریت'=>'الإدارة','صفحه‌ها'=>'الصفحات','فعال'=>'نشط','غیرفعال'=>'غير نشط'],
         ];
         self::$map=array_replace(self::$map,$common[self::$locale]??[]);
+    }
+
+    public static function adminLabels(): void
+    {
+        self::$admin = true;
+        if (self::$locale === 'en') {
+            self::$map = array_replace(self::$map, require dirname(__DIR__).'/languages/admin-en.php');
+        }
     }
 
     public static function locale():string{return self::$locale;}
@@ -110,7 +120,18 @@ final class UiLocale
     public static function html(string $html):string
     {
         if(self::$locale==='fa')return self::$protected?strtr($html,self::$protected):$html;
-        $html=strtr($html,self::$map);
+        if (self::$admin && in_array(self::$locale, ['en','ru'], true)) {
+            // A missing sentence must not become a mix of languages or turn
+            // پروفایل into پروfiles. Dynamic template slots are still opaque.
+            $html = preg_replace_callback('/[^<>"\x27]+/u', static function (array $match): string {
+                $source = $match[0];
+                if (!preg_match('/\p{Arabic}/u', $source)) return $source;
+                $translated = strtr($source, self::$map);
+                return preg_match('/\p{Arabic}/u', $translated) ? $source : $translated;
+            }, $html) ?? $html;
+        } else {
+            $html=strtr($html,self::$map);
+        }
         // Inspect while dynamic slots are still opaque. Customer, profile and
         // locale-name values may legitimately use Persian/Arabic and must not
         // trigger or be modified by the static-copy audit.
