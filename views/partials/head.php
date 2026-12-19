@@ -48,7 +48,12 @@ $workspaceTitle = [
 <?php if ($currentUser): ?>
   <a class="cms-skip-link" href="#cms-main">رفتن به محتوای اصلی</a>
   <div class="cms-workspace-frame">
-    <?php include $root.'/views/partials/admin-sidebar.php'; ?>
+    <?php
+    // Keep navigation loops out of the page's view model (especially $items on /admin/menus).
+    (static function () use ($root, $currentUser, $customerBrand, $appVersion, $moduleNavigation): void {
+        include $root.'/views/partials/admin-sidebar.php';
+    })();
+    ?>
     <div class="cms-workspace-main">
       <header class="cms-admin-topbar">
         <div class="cms-topbar-heading">
