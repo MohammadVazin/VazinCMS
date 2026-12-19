@@ -14,7 +14,7 @@ use Throwable;
  * This never performs remote requests, downloads attachments, publishes posts,
  * evaluates markup, or installs WordPress plugins. Every job and mapping is
  * pinned to one verified CMS site and an explicitly permitted active user.
- * Tables are introduced by a separate, unapproved migration proposal.
+ * Requires the site-scoped import ledger.
  * The global SiteIsolationGate must remain active.
  */
 final class SiteScopedWordPressImporter
@@ -66,8 +66,17 @@ final class SiteScopedWordPressImporter
             !str_starts_with($wordpressNamespace, 'https://wordpress.org/export/')) {
             throw new RuntimeException('tenant_wxr_not_wordpress');
         }
+        if (count($xml->channel->item) > self::MAX_ITEMS) {
+            throw new RuntimeException('tenant_wxr_item_limit');
+        }
+        // A network's base_site_url can cover many WordPress blogs. Only
+        // base_blog_url (including a subdirectory) identifies this export.
+        $blog = self::blogIdentity((string)$xml->channel->children($wordpressNamespace)->base_blog_url);
         $fingerprint=hash('sha256',$xmlBytes."\0".$locale);
         $sourceHash=hash('sha256',$xmlBytes);
+        // Even incomplete exports with neither a blog URL nor item links
+        // can safely match if only whitespace after the XML root changed.
+        $trimmedHash = hash('sha256', rtrim($xmlBytes, " \t\r\n"));
         $existing=$pdo->prepare(
             'SELECT id,status,stats_json FROM cms_site_import_jobs ' .
             'WHERE site_id=:site AND source_fingerprint=:fingerprint LIMIT 1'
@@ -77,6 +86,7 @@ final class SiteScopedWordPressImporter
         // An unexpected ambient transaction could make replay protection
         // depend on unrelated caller code; reject rather than guessing.
         if ($pdo->inTransaction())throw new RuntimeException('tenant_wxr_transaction_busy');
+        TaxonomyService::ensureSchema($pdo);
         if (!$pdo->beginTransaction())throw new RuntimeException('tenant_wxr_transaction_unavailable');
         try {
             $existing->execute(['site'=>$siteId,'fingerprint'=>$fingerprint]);
@@ -97,7 +107,8 @@ final class SiteScopedWordPressImporter
             $insert->execute([
                 'site'=>$siteId,'fingerprint'=>$fingerprint,'actor'=>$actorId,
                 'options'=>json_encode([
-                    'locale'=>$locale,'source_sha256'=>$sourceHash,
+                    'locale'=>$locale,'source_sha256'=>$sourceHash,'blog_identity'=>$blog,
+                    'trimmed_source_sha256'=>$trimmedHash,
                     'publish_policy'=>'draft_only','attachments'=>'skip_no_download',
                     'redirects'=>'not_created'
                 ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)
@@ -106,9 +117,11 @@ final class SiteScopedWordPressImporter
             $stats=[
                 'job_id'=>$jobId,'site_id'=>$siteId,'scanned'=>0,'created'=>0,
                 'skipped'=>0,'attachments_skipped'=>0,'terms_created'=>0,
+                'previously_imported'=>0,'menu_items_skipped'=>0,
                 'published'=>0,'redirects_created'=>0,'review_required'=>true,
                 'source_sha256'=>$sourceHash
             ];
+            $known = self::knownItems($pdo, $siteId, $locale, $blog, $trimmedHash, $xml->channel, $wordpressNamespace);
             $seen=[];
             foreach ($xml->channel->item as $item) {
                 $stats['scanned']++;
@@ -118,6 +131,7 @@ final class SiteScopedWordPressImporter
                 $wp=$item->children($wordpressNamespace);
                 $postId=trim((string)($wp->post_id??''));
                 $kind=trim((string)($wp->post_type??'post'));
+                if ($kind==='nav_menu_item') $stats['menu_items_skipped']++;
                 if ($kind==='attachment') {
                     $stats['attachments_skipped']++;
                     $stats['skipped']++;
@@ -129,6 +143,16 @@ final class SiteScopedWordPressImporter
                     continue;
                 }
                 $seen[$postId]=true;
+                $link = self::itemLink((string)$item->link);
+                // Never overwrite local changes, even when the incoming title,
+                // slug or body changed. Across different exports with no
+                // common blog identity require the exact nonempty permalink.
+                if (isset($known[$postId]['matched']) ||
+                    ($link !== '' && isset($known[$postId]['urls'][$link]))) {
+                    $stats['previously_imported']++;
+                    $stats['skipped']++;
+                    continue;
+                }
                 $content=$item->children((string)($namespace['content']??''));
                 $mappedBody = WordPressBlockMapper::convert((string) ($content->encoded ?? ''));
                 self::ensureContentType($pdo,$siteId,$kind);
@@ -163,13 +187,6 @@ final class SiteScopedWordPressImporter
                     'blocks'=>$blocks,'source_id'=>$postId
                 ]);
                 $pageId=(int)$pdo->lastInsertId();
-                $link=trim((string)($item->link??''));
-                $parts=parse_url($link);
-                if (strlen($link)>1000 || !is_array($parts) ||
-                    !in_array(strtolower((string)($parts['scheme']??'')),['http','https'],true) ||
-                    empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-                    $link='';
-                }
                 $map=$pdo->prepare(
                     'INSERT INTO cms_site_import_items(site_id,job_id,source_post_id,' .
                     'target_page_id,original_url) VALUES(:site,:job,:post,:page,:url)'
@@ -178,7 +195,8 @@ final class SiteScopedWordPressImporter
                     'site'=>$siteId,'job'=>$jobId,'post'=>$postId,
                     'page'=>$pageId,'url'=>$link
                 ]);
-                self::importTerms($pdo,$siteId,$pageId,$item,$stats);
+                $terms = self::importTerms($pdo,$siteId,$pageId,$item,$stats);
+                WordPressTaxonomyBridge::attach($pdo, $siteId, $pageId, $jobId, $terms);
                 $stats['created']++;
             }
             $finish=$pdo->prepare(
@@ -197,6 +215,67 @@ final class SiteScopedWordPressImporter
             if ($pdo->inTransaction())$pdo->rollBack();
             throw $error;
         }
+    }
+
+    private static function itemLink(string $value): string
+    {
+        $url = trim($value);
+        $parts = parse_url($url);
+        if (strlen($url) > 1000 || !is_array($parts) || empty($parts['host']) ||
+            !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true) ||
+            isset($parts['user']) || isset($parts['pass']) || preg_match('/[\x00-\x20\x7f]/', $url)) {
+            return '';
+        }
+        return $url;
+    }
+
+    private static function blogIdentity(string $value): string
+    {
+        $url = self::itemLink($value);
+        $parts = parse_url($url);
+        if ($url === '' || !is_array($parts) || isset($parts['query']) || isset($parts['fragment'])) {
+            return '';
+        }
+        $origin = strtolower($parts['scheme'].'://'.$parts['host']);
+        if (isset($parts['port'])) $origin .= ':'.$parts['port'];
+        return hash('sha256', $origin.rtrim($parts['path'] ?? '', '/'));
+    }
+
+    /** Look up only the identifiers in this bounded batch. Called after the
+     * job insert, inside the same SQLite write transaction as page creation. */
+    private static function knownItems(
+        PDO $pdo, int $siteId, string $locale, string $blog, string $trimmedHash,
+        SimpleXMLElement $channel, string $namespace
+    ): array {
+        $ids = [];
+        foreach ($channel->item as $item) {
+            $id = trim((string)$item->children($namespace)->post_id);
+            if (strlen($id) <= 150 && ctype_digit($id)) $ids[] = $id;
+        }
+        if (!$ids) return [];
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $query = $pdo->prepare(
+            'SELECT i.source_post_id, i.original_url, j.options_json FROM cms_site_import_items i ' .
+            'JOIN cms_site_import_jobs j ON j.site_id=i.site_id AND j.id=i.job_id ' .
+            "WHERE i.site_id=? AND j.source_type='wordpress_wxr' AND j.status='completed' " .
+            "AND i.source_post_id IN ($placeholders)"
+        );
+        $query->execute([$siteId, ...$ids]);
+        $known = [];
+        while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
+            $options = json_decode($row['options_json'], true, 16, JSON_THROW_ON_ERROR);
+            if (($options['locale'] ?? null) !== $locale) continue;
+            $id = $row['source_post_id'];
+            $priorBlog = $options['blog_identity'] ?? '';
+            if (($options['trimmed_source_sha256'] ?? $options['source_sha256'] ?? '') === $trimmedHash) {
+                $known[$id]['matched'] = true;
+            } elseif ($blog !== '' && $priorBlog !== '') {
+                if ($blog === $priorBlog) $known[$id]['matched'] = true;
+            } elseif ($row['original_url'] !== '') {
+                $known[$id]['urls'][$row['original_url']] = true;
+            }
+        }
+        return $known;
     }
 
     private static function authorize(PDO $pdo,int $siteId,int $actorId): void
@@ -289,7 +368,8 @@ final class SiteScopedWordPressImporter
 
     private static function importTerms(
         PDO $pdo,int $siteId,int $pageId,SimpleXMLElement $item,array &$stats
-    ): void {
+    ): array {
+        $terms = [];
         foreach ($item->category??[] as $category) {
             $domain=(string)($category['domain']??'category');
             if (!in_array($domain,['category','post_tag'],true))continue;
@@ -340,6 +420,8 @@ final class SiteScopedWordPressImporter
             $rel->execute([
                 'site'=>$siteId,'page'=>$pageId,'term'=>$termId
             ]);
+            $terms[$taxonomy][$slug] = $name;
         }
+        return $terms;
     }
 }

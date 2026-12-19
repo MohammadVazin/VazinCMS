@@ -8,6 +8,8 @@
 
 ## What you can do with VazinCMS
 
+See the [standalone audit and release limits](docs/STANDALONE-REVIEW.md) for what works on a clean site. The downloadable 12.0.4 ZIP and this development branch have different import behavior. The [read-only WordPress REST export tool](docs/WORDPRESS-REST.md) is available in this branch.
+
 - Build pages with blocks and patterns, preview edits, and organize content with menus, categories and tags.
 - Publish in multiple languages, including Persian and Arabic with right-to-left layouts.
 - Give editors and authors their own roles, review drafts, and schedule publication.
@@ -33,7 +35,9 @@ printf '%s\n' "$CMS_SETUP_PASSWORD" | bash deploy/install.sh --standalone \
 unset CMS_SETUP_PASSWORD
 ```
 
-Set the web server's document root to `public/` inside the extracted site, route requests for non-files to `public/index.php`, and use the same site user for PHP and installation. Open `/login` with the email and password supplied during installation. For a local preview, install with `--url=http://127.0.0.1:8080` and run `php -S 127.0.0.1:8080 -t public`. The built-in PHP server is for local previews.
+Set the web server's document root to `public/` inside the extracted site, route requests for non-files to `public/index.php`, and use the same site user for PHP and installation. Open `/login` with the email and password supplied during installation.
+
+For a local preview from this branch, install with `--url=http://127.0.0.1:8080` and run `php -S 127.0.0.1:8080 -t public scripts/preview-router.php` in the project directory. The router sends virtual theme and module assets through the application. This helper is not included in the 12.0.4 ZIP. Use a configured Apache or Nginx server for that package and for production.
 
 The installer creates the local administrator, SQLite database, canonical host and first published page. It refuses to overwrite an existing site. Vazin ID and VazinPay are optional integrations. [راهنمای نصب فارسی](docs/INSTALL-FA.md)
 
@@ -69,6 +73,8 @@ php bin/vazin module:make my-directory --name="Business Directory"
 **وزین سی‌ام‌اس** سیستم مدیریت محتوای متن‌باز برای انتشار چندزبانه با ویرایشگر بلوکی و نصب مستقل روی هاست سازگار با PHP و SQLite است. [راهنمای نصب فارسی](docs/INSTALL-FA.md)
 
 ### امکانات
+
+[وضعیت نصب مستقل و محدودیت‌های نسخه](docs/STANDALONE-REVIEW.md) و [ابزار دریافت محتوای عمومی وردپرس](docs/WORDPRESS-REST.md) را بررسی کنید. تغییرات این شاخه در بستهٔ منتشرشدهٔ ۱۲.۰.۴ وجود ندارند.
 
 - ویرایشگر بلوکی، الگوهای صفحه، پیش‌نمایش، منو، دسته و برچسب.
 - انتشار محتوای چندزبانه با چیدمان راست‌به‌چپ برای فارسی و عربی.

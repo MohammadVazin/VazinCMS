@@ -211,6 +211,37 @@ try {
     $official = SiteScopedWordPressImporter::importFile($db, $path, 1, 1, ['locale' => 'en']);
     $check($official['created'] === 2 && $official['attachments_skipped'] === 1, 'HTTPS namespace rejected or parsed incorrectly');
 
+    // Simulate pre-upgrade receipts that only recorded the source permalink.
+    $db->exec("UPDATE cms_site_import_jobs SET options_json='{\"locale\":\"fa\"}' WHERE id=".$firstId);
+    $db->exec("UPDATE cms_pages SET title='Edited by owner', status='published' WHERE site_id=1 AND locale='fa' AND source_ref='41'");
+    $upload = static function(string $body, string $locale='fa') use ($path, $db): array {
+        file_put_contents($path, $body);
+        clearstatcache(true, $path);
+        return SiteScopedWordPressImporter::importFile($db, $path, 1, 1, ['locale'=>$locale]);
+    };
+    $variant = $upload($wxr."\n");
+    $check($variant['created']===0 && $variant['previously_imported']===2 &&
+        $variant['skipped']===3 && !$variant['replayed'], 'format change duplicated earlier drafts');
+    $check($upload($wxr."\n")['replayed'], 'repeat of a variant did not replay its receipt');
+    $mixed = str_replace('</channel>', '<item><title>New</title><wp:post_id>57</wp:post_id>'.
+        '<wp:post_type>page</wp:post_type></item></channel>', $wxr);
+    $mixed = str_replace('Imported Alpha Story', 'Changed upstream', $mixed);
+    $delta = $upload($mixed);
+    $check($delta['created']===1 && $delta['previously_imported']===2, 'overlapping export lost new page');
+    $check($upload($mixed."\r\n")['previously_imported']===3, 'missing permalink on an otherwise identical file');
+    $check((int)$db->query("SELECT count(*) FROM cms_pages WHERE site_id=1 AND locale='fa' AND source_ref='41' AND title='Edited by owner' AND status='published'")->fetchColumn()===1,
+        'local editorial changes overwritten');
+    $withBlog = str_replace('<channel>', '<channel><wp:base_blog_url>https://EXAMPLE.test/a/</wp:base_blog_url>', $wxr);
+    $check($upload($withBlog, 'ru')['created']===2, 'different locale suppressed');
+    $renamed = str_replace(['EXAMPLE.test/a/', '/blog/story'], ['example.test/a', '/renamed'], $withBlog);
+    $check($upload($renamed,'ru')['previously_imported']===2, 'changed permalink duplicated draft for same blog');
+    $check($upload(str_replace('EXAMPLE.test/a/', 'example.test/b/', $withBlog), 'ru')['created']===2,
+        'different subdirectory blog sharing post IDs suppressed');
+    $check($upload(str_replace('source.example.test', 'another.example.test', $wxr))['created']===2,
+        'post IDs alone are not unique across exports');
+    $check($upload(str_replace('source.example.test', 'another.example.test', $wxr), 'en')['created']===2,
+        'language was not isolated from another export');
+
     $db->exec('DROP TABLE cms_site_import_items');
     $denied(fn()=>SiteScopedWordPressImporter::importFile($db,$path,1,1),
             'tenant_wxr_ledger_schema_unavailable','unmigrated ledger');
