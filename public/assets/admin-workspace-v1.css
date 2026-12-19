@@ -187,3 +187,23 @@ html[data-theme="dark"] .cms-workspace-body {
 
 .cms-workspace-body .cms-nav-link[hidden],.cms-workspace-body .cms-nav-group[hidden]{display:none!important}
 @media(max-width:960px){.cms-workspace-body.cms-nav-modal-open{overflow:hidden}}
+
+/* Use the admin shell's theme and shared Vazin UI type and spacing. */
+.cms-workspace-body .cms-wxr {
+  background:var(--cms-w-card); color:var(--cms-w-text);
+  margin-block-end:var(--v-ui-space-4,16px);
+  overflow-wrap:anywhere;
+}
+.cms-wxr :is(h1,h2,p,label,dt,dd,bdi) { color:inherit }
+.cms-wxr :is(button,input,select,textarea), .cms-wxr input::file-selector-button { font-family:var(--v-ui-font) }
+.cms-wxr :is(input,select) { background:var(--cms-w-card); color:var(--cms-w-text); min-inline-size:0; max-inline-size:100% }
+.cms-workspace-body .cms-wxr button[type=submit] { background:var(--v-ui-primary); color:var(--v-ui-surface); min-block-size:44px }
+.cms-wxr a { color:inherit; text-decoration:underline; text-underline-offset:4px }
+.cms-wxr dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:var(--v-ui-space-3,12px) }
+.cms-wxr dl div { background:var(--cms-w-soft); padding:var(--v-ui-space-4,16px); border-radius:var(--v-ui-radius-md,12px) }
+.cms-wxr dd { margin:0; font-size:1.35rem; font-weight:700 }
+.cms-wxr bdi { unicode-bidi:isolate }
+.cms-workspace-body .cms-wxr :is(a,input,select,button):focus-visible { outline:3px solid var(--cms-w-accent); outline-offset:3px }
+@media(prefers-reduced-motion:reduce){
+  .cms-wxr,.cms-wxr *{animation:none!important;transition:none!important}
+}

@@ -12,8 +12,11 @@ use PDO;
  */
 final class BlueprintManager
 {
-    public static function catalog(): array
+    public static function catalog(string $locale = 'fa'): array
     {
+        if (!in_array($locale, ['fa', 'ar', 'en', 'ru', 'tr', 'hy', 'kk', 'tg', 'zh'], true)) {
+            throw new InvalidArgumentException('Unsupported blueprint locale.');
+        }
         $builtIn = [
             'corporate' => [
                 'key' => 'corporate',
@@ -37,7 +40,7 @@ final class BlueprintManager
                         'title' => 'صفحه اصلی سازمان',
                         'is_home' => 1,
                         'blocks' => [
-                            ['type' => 'hero', 'data' => ['badge' => 'نسل جدید وب', 'title' => 'راهکارهای حرفه‌ای برای رشد کسب‌وکار شما', 'subtitle' => 'سریع، امن و مقیاس‌پذیر با معماری ماژولار VazinCMS.', 'cta_label' => 'تماس با ما', 'cta_url' => '/fa/page/contact']],
+                            ['type' => 'hero', 'data' => ['badge' => 'نسل جدید وب', 'title' => 'راهکارهای حرفه‌ای برای رشد کسب‌وکار شما', 'subtitle' => 'سریع، امن و مقیاس‌پذیر با معماری ماژولار VazinCMS.', 'cta_label' => 'تماس با ما', 'cta_url' => "/{$locale}/page/contact"]],
                             ['type' => 'features', 'data' => ['items' => [
                                 ['title' => 'سرعت فوق‌العاده', 'description' => 'کش لبه داخلی و هسته بهینه بدون افزونه‌های سنگین.'],
                                 ['title' => 'امنیت Zero-Trust', 'description' => 'ایزولاسیون کامل ماژول‌ها و حفاظت از داده‌ها.'],
@@ -56,8 +59,8 @@ final class BlueprintManager
                     ],
                 ],
                 'menus' => [
-                    ['label' => 'صفحه اصلی', 'url' => '/fa', 'position' => 1],
-                    ['label' => 'تماس با ما', 'url' => '/fa/page/contact', 'position' => 2],
+                    ['label' => 'صفحه اصلی', 'url' => "/{$locale}", 'position' => 1],
+                    ['label' => 'تماس با ما', 'url' => "/{$locale}/page/contact", 'position' => 2],
                 ],
             ],
             'ecommerce' => [
@@ -78,7 +81,7 @@ final class BlueprintManager
                     ],
                 ],
                 'menus' => [
-                    ['label' => 'خانه', 'url' => '/fa', 'position' => 1],
+                    ['label' => 'خانه', 'url' => "/{$locale}", 'position' => 1],
                     ['label' => 'فروشگاه', 'url' => '/shop', 'position' => 2],
                     ['label' => 'سبد خرید', 'url' => '/shop/cart', 'position' => 3],
                 ],
@@ -105,13 +108,13 @@ final class BlueprintManager
                         'title' => 'پایگاه خبری و تحلیلی',
                         'is_home' => 1,
                         'blocks' => [
-                            ['type' => 'hero', 'data' => ['badge' => 'تازه‌ترین گزارش‌ها', 'title' => 'رسانه مستقل و سریع شما', 'subtitle' => 'پوشش دقیق رویدادها، مقالات تحلیلی و پرونده‌های ویژه.', 'cta_label' => 'آرشیو مطالب', 'cta_url' => '/fa/archive']],
+                            ['type' => 'hero', 'data' => ['badge' => 'تازه‌ترین گزارش‌ها', 'title' => 'رسانه مستقل و سریع شما', 'subtitle' => 'پوشش دقیق رویدادها، مقالات تحلیلی و پرونده‌های ویژه.', 'cta_label' => 'آرشیو مطالب', 'cta_url' => "/{$locale}/archive"]],
                         ],
                     ],
                 ],
                 'menus' => [
-                    ['label' => 'صفحه اول', 'url' => '/fa', 'position' => 1],
-                    ['label' => 'آرشیو مقالات', 'url' => '/fa/archive', 'position' => 2],
+                    ['label' => 'صفحه اول', 'url' => "/{$locale}", 'position' => 1],
+                    ['label' => 'آرشیو مقالات', 'url' => "/{$locale}/archive", 'position' => 2],
                 ],
             ],
             'academy' => [
@@ -132,7 +135,7 @@ final class BlueprintManager
                     ],
                 ],
                 'menus' => [
-                    ['label' => 'صفحه اصلی', 'url' => '/fa', 'position' => 1],
+                    ['label' => 'صفحه اصلی', 'url' => "/{$locale}", 'position' => 1],
                     ['label' => 'دوره‌های آموزشی', 'url' => '/courses', 'position' => 2],
                 ],
             ],
@@ -154,7 +157,7 @@ final class BlueprintManager
                     ],
                 ],
                 'menus' => [
-                    ['label' => 'خانه', 'url' => '/fa', 'position' => 1],
+                    ['label' => 'خانه', 'url' => "/{$locale}", 'position' => 1],
                     ['label' => 'رزرو آنلاین', 'url' => '/booking', 'position' => 2],
                 ],
             ],
@@ -181,12 +184,12 @@ final class BlueprintManager
                         'title' => 'استودیو طراحی و توسعه',
                         'is_home' => 1,
                         'blocks' => [
-                            ['type' => 'hero', 'data' => ['badge' => 'پورتفولیو', 'title' => 'خلق تجربه‌های دیجیتال ماندگار', 'subtitle' => 'گزیده‌ای از پروژه‌ها و دستاوردهای اجراشده.', 'cta_label' => 'ثبت سفارش پروژه', 'cta_url' => '/fa/page/contact']],
+                            ['type' => 'hero', 'data' => ['badge' => 'پورتفولیو', 'title' => 'خلق تجربه‌های دیجیتال ماندگار', 'subtitle' => 'گزیده‌ای از پروژه‌ها و دستاوردهای اجراشده.', 'cta_label' => 'ثبت سفارش پروژه', 'cta_url' => "/{$locale}/page/contact"]],
                         ],
                     ],
                 ],
                 'menus' => [
-                    ['label' => 'معرفی', 'url' => '/fa', 'position' => 1],
+                    ['label' => 'معرفی', 'url' => "/{$locale}", 'position' => 1],
                 ],
             ],
             'blog' => [
@@ -202,13 +205,13 @@ final class BlueprintManager
                         'title' => 'یادداشت‌ها و مقالات',
                         'is_home' => 1,
                         'blocks' => [
-                            ['type' => 'hero', 'data' => ['badge' => 'وبلاگ', 'title' => 'دیدگاه‌ها، تجربه‌ها و آموخته‌ها', 'subtitle' => 'انتشار منظم یادداشت‌های تخصصی با حداکثر سرعت بارگذاری.', 'cta_label' => 'همه نوشته‌ها', 'cta_url' => '/fa/archive']],
+                            ['type' => 'hero', 'data' => ['badge' => 'وبلاگ', 'title' => 'دیدگاه‌ها، تجربه‌ها و آموخته‌ها', 'subtitle' => 'انتشار منظم یادداشت‌های تخصصی با حداکثر سرعت بارگذاری.', 'cta_label' => 'همه نوشته‌ها', 'cta_url' => "/{$locale}/archive"]],
                         ],
                     ],
                 ],
                 'menus' => [
-                    ['label' => 'خانه', 'url' => '/fa', 'position' => 1],
-                    ['label' => 'نوشته‌ها', 'url' => '/fa/archive', 'position' => 2],
+                    ['label' => 'خانه', 'url' => "/{$locale}", 'position' => 1],
+                    ['label' => 'نوشته‌ها', 'url' => "/{$locale}/archive", 'position' => 2],
                 ],
             ],
         ];
@@ -232,17 +235,13 @@ final class BlueprintManager
      */
     public static function apply(PDO $pdo, string $blueprintKey, string $locale = 'fa', ?int $actorId = null): array
     {
-        $catalog = self::catalog();
+        $catalog = self::catalog($locale);
         $blueprintKey = strtolower(trim($blueprintKey));
         if (!isset($catalog[$blueprintKey])) {
             throw new InvalidArgumentException('کیت سایت (Blueprint) معتبر نیست: ' . $blueprintKey);
         }
         $bp = $catalog[$blueprintKey];
-        $scoped = false;
-        try {
-            $scoped = SiteScopeMode::active($pdo);
-        } catch (\Throwable) {
-        }
+        $scoped = SiteScopeMode::active($pdo);
         $siteId = $scoped ? SiteContext::id() : 1;
 
         $activated = [];
@@ -290,38 +289,23 @@ final class BlueprintManager
                 continue;
             }
             $doc = ['schema' => BlockEditor::SCHEMA, 'blocks' => $pageSpec['blocks'] ?? []];
-            $blocksJson = BlockEditor::encode($doc);
-            $renderedBody = BlockEditor::render($doc);
-            try {
-                if ($scoped) {
-                    $ins = $pdo->prepare("INSERT INTO cms_pages(site_id, locale, slug, title, body, content_type, status, is_home, author_id, published_at) VALUES(:s, :l, :slug, :title, :body, 'page', 'published', :home, :author, CURRENT_TIMESTAMP)");
-                    $ins->execute([
-                        's' => $siteId, 'l' => $locale, 'slug' => $slug,
-                        'title' => (string) $pageSpec['title'], 'body' => $renderedBody,
-                        'home' => (int) ($pageSpec['is_home'] ?? 0), 'author' => $actorId,
-                    ]);
-                } else {
-                    $ins = $pdo->prepare("INSERT INTO cms_pages(locale, slug, title, body, content_type, status, is_home, author_id, published_at) VALUES(:l, :slug, :title, :body, 'page', 'published', :home, :author, CURRENT_TIMESTAMP)");
-                    $ins->execute([
-                        'l' => $locale, 'slug' => $slug,
-                        'title' => (string) $pageSpec['title'], 'body' => $renderedBody,
-                        'home' => (int) ($pageSpec['is_home'] ?? 0), 'author' => $actorId,
-                    ]);
-                }
-                $pageId = (int) $pdo->lastInsertId();
-                if ($pageId > 0 && ($pageSpec['blocks'] ?? []) !== []) {
-                    try {
-                        if ($scoped) {
-                            (new SiteScopedBlockRepository($pdo, $siteId))->savePageBlocks($pageId, $doc, $actorId ?? 1);
-                        } else {
-                            BlockRepository::save($pdo, $pageId, $blocksJson);
-                        }
-                    } catch (\Throwable) {
-                    }
-                }
-                $seededPages++;
-            } catch (\Throwable) {
-            }
+            // Write the editor document and its rendered HTML in one row. A failed
+            // page insert must surface to the caller, never count as a seeded page.
+            $columns = $scoped ? 'site_id, ' : '';
+            $placeholders = $scoped ? ':site, ' : '';
+            $params = $scoped ? ['site' => $siteId] : [];
+            $params += [
+                'locale' => $locale, 'slug' => $slug, 'title' => (string) $pageSpec['title'],
+                'schema' => BlockEditor::SCHEMA, 'blocks' => BlockEditor::encode($doc),
+                'body' => BlockEditor::render($doc), 'home' => (int) ($pageSpec['is_home'] ?? 0),
+                'author' => $actorId,
+            ];
+            $sql = "INSERT INTO cms_pages({$columns}locale, slug, title, body, block_schema_version,
+                        block_document, content_type, status, editorial_state, is_home, author_id, published_at)
+                    VALUES({$placeholders}:locale, :slug, :title, :body, :schema, :blocks, 'page',
+                        'published', 'published', :home, :author, CURRENT_TIMESTAMP)";
+            $pdo->prepare($sql)->execute($params);
+            $seededPages++;
         }
 
         foreach ($bp['menus'] ?? [] as $menuItem) {

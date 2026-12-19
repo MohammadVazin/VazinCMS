@@ -48,7 +48,6 @@ final class ContentMigrationController
     private function scopedWordPress(array $user): void
     {
         $error=null;
-        $message=null;
         $stats=null;
         if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
             Security::verifyCsrf();
@@ -74,11 +73,6 @@ final class ContentMigrationController
                     (int)$user['id'],
                     ['site_id'=>SiteContext::id(),'job_id'=>$stats['job_id'],
                      'created'=>$stats['replayed'] ? 0 : $stats['created'],'replayed'=>$stats['replayed']]);
-                if (!$stats['replayed']) {
-                    $message=(int)$stats['created'].' پیش‌نویس ثبت شد؛ '.
-                        (int)$stats['attachments_skipped'].
-                        ' پیوست دانلود نشد. انتشار نیازمند تأیید مدیر است.';
-                }
             } catch (\Throwable $e) {
                 $messageKey=$e->getMessage();
                 if ($messageKey==='tenant_wxr_ledger_schema_unavailable') {
@@ -97,7 +91,7 @@ final class ContentMigrationController
                 }
             }
         }
-        View::render('content-migration-wxr',compact('user','error','message','stats'));
+        View::render('content-migration-wxr',compact('user','error','stats'));
     }
 
     private function commit(array $user, mixed $preview): string
