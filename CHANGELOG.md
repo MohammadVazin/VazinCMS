@@ -2,6 +2,12 @@
 
 All notable changes to **VazinCMS** are documented in this file.
 
+## [12.0.6]
+
+- Add an owner-only Updates page with official release checks, a single backup-and-update action and progress feedback.
+- Verify the named GitHub archive, checksum asset, release metadata and file manifest before switching a compatible, unmodified Linux installation. Serialize requests, protect snapshots and restore the old directory if finalization fails.
+- Support offline upgrades from the official 12.0.4 and 12.0.5 standalone SQLite packages. Read [dashboard requirements](docs/DASHBOARD-UPDATES.md) before upgrading.
+
 ## [12.0.5]
 
 - Restore 15 dashboard sections for the verified owner of a single standalone SQLite installation. See [owner tools](docs/OWNER-TOOLS.md).

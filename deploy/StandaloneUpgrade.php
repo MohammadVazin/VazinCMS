@@ -8,14 +8,19 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Offline standalone SQLite release switch. Nothing in either site's PHP tree
- * is executed. There is deliberately no in-place file update or schema change.
+ * Standalone SQLite release switch. Candidate code never runs in this process.
+ * There is deliberately no in-place file update or schema change.
  */
 final class StandaloneUpgrade
 {
-    private const OLD_VERSION = '12.0.4';
-    private const VERSION = '12.0.5';
-    private const OLD_MANIFEST = 'e7653a45f9133cedca865f6f3a4962527164c92e8bcbe8ebd70cbc5649c87f72';
+    public const VERSION = '12.0.6';
+    public const SOURCES = [
+        '12.0.4' => 'e7653a45f9133cedca865f6f3a4962527164c92e8bcbe8ebd70cbc5649c87f72',
+        '12.0.5' => 'ff0c4d17fed6509579040a9c1b1fa8ed5f90a205ce21c44bc2e0fea4fb5433cc',
+    ];
+    private string $target = self::VERSION;
+    private array $sources = self::SOURCES;
+    private bool $dashboard = false;
 
     private string $site;
     private string $state;
@@ -32,7 +37,7 @@ final class StandaloneUpgrade
         $this->site = $parent . DIRECTORY_SEPARATOR . basename($site);
         $this->state = $parent . DIRECTORY_SEPARATOR . '.vazincms-' . basename($site);
         $this->release = (string) realpath($release);
-        self::need($this->release !== '' && !is_link($site) && !is_link($this->state), 'Invalid release or site path.');
+        self::need($this->release !== '' && !is_link($release) && !is_link($site) && !is_link($this->state), 'Invalid release or site path.');
         foreach ([$this->site, $this->state] as $path) {
             self::need(!file_exists($path) || realpath($path) === $path, 'Use a physical directory.');
             $a = strtolower($path . DIRECTORY_SEPARATOR);
@@ -94,11 +99,8 @@ final class StandaloneUpgrade
         self::need(isset($files['VERSION'], $files['MANIFEST.sha256'], $files['vazin-package.json']),
             'Release metadata missing.');
         $version = trim((string) file_get_contents($root . '/VERSION'));
-        $expected = match ($version) {
-            self::VERSION => $this->manifest,
-            self::OLD_VERSION => self::OLD_MANIFEST,
-            default => throw new RuntimeException('Only 12.0.4 and 12.0.5 are supported.'),
-        };
+        $expected = $version === $this->target ? $this->manifest : ($this->sources[$version] ?? null);
+        self::need(is_string($expected), 'Unsupported standalone version.');
         self::need(hash_equals($expected, $files['MANIFEST.sha256']), 'Unexpected release manifest.');
         $lines = '';
         foreach ($files as $name => $hash) {
@@ -112,7 +114,7 @@ final class StandaloneUpgrade
         $meta = json_decode((string) file_get_contents($root . '/vazin-package.json'), true, 32, JSON_THROW_ON_ERROR);
         self::need($meta['product'] === 'VazinCMS' && $meta['version'] === $version, 'Package version mismatch.');
         if (!$installed) {
-            self::need($version === self::VERSION, 'Use the 12.0.5 updater.');
+            self::need($version === $this->target, 'Use the matching updater.');
             return $version;
         }
         self::need(isset($files['.env'], $files['storage/installed.lock'], $files['storage/database.sqlite'])
@@ -153,7 +155,7 @@ final class StandaloneUpgrade
         }
     }
 
-    private static function stage(string $code, string $data, string $stage, array $files): void
+    private function stage(string $code, string $data, string $stage, array $files): void
     {
         self::need(mkdir($stage, 0700), 'Cannot create private staging directory.');
         foreach ($files as $path => $hash) {
@@ -165,7 +167,19 @@ final class StandaloneUpgrade
                 self::need(copy($from, $to), 'Cannot stage site file. Check available disk space.');
             }
             if (PHP_OS_FAMILY !== 'Windows') {
-                self::need(chmod($to, fileperms($from) & 0777), 'Cannot preserve site permissions.');
+                $mode = fileperms($from) & 0777;
+                if ($this->dashboard && ($path === 'public' || str_starts_with((string) $path, 'public/'))
+                    && !self::runtime((string) $path)) {
+                    // Private extraction permissions would otherwise prevent a
+                    // separate web server user from reading CSS, fonts and JS.
+                    $directory = $hash === 'dir';
+                    $model = $data . '/' . $path;
+                    if ($directory ? !is_dir($model) : !is_file($model)) {
+                        $model = $data . ($directory ? '/public' : '/public/index.php');
+                    }
+                    $mode = $directory ? 0700 | (fileperms($model) & 0055) : 0600 | (fileperms($model) & 0044);
+                }
+                self::need(chmod($to, $mode), 'Cannot preserve site permissions.');
             }
         }
         self::need($files === self::inventory($stage), 'Staged copy verification failed.');
@@ -199,12 +213,48 @@ final class StandaloneUpgrade
     /** @return array<string,mixed> */
     public function run(string $action, bool $offline, ?string $snapshot = null): array
     {
+        self::need(PHP_SAPI === 'cli', 'Offline operation requires PHP CLI.');
+        return $this->execute($action, $offline, $snapshot);
+    }
+
+    /** The caller has authenticated the candidate and fenced the installed site. */
+    public static function dashboard(string $release, string $site): array
+    {
+        self::need(\VazinCMS\StandaloneWebUpdate::holdsExclusive($site), 'Exclusive request lock required.');
+        $task = new self($release, $site);
+        $task->dashboard = true;
+        return $task->execute('upgrade', true, null);
+    }
+
+    private function selectDashboardTarget(): void
+    {
+        $meta = json_decode((string) file_get_contents($this->release . '/vazin-package.json'), true, 32, JSON_THROW_ON_ERROR);
+        $target = $meta['version'] ?? '';
+        $pin = $meta['supported_current_manifests'][self::VERSION] ?? null;
+        self::need(is_string($target) && preg_match('/^12\.0\.[1-9][0-9]{0,5}$/D', $target) === 1
+            && version_compare($target, self::VERSION, '>')
+            && ($meta['schema'] ?? null) === 2 && ($meta['product'] ?? '') === 'VazinCMS'
+            && ($meta['type'] ?? '') === 'vazincms' && ($meta['release_channel'] ?? '') === 'stable'
+            && version_compare(PHP_VERSION, (string) ($meta['minimum_php'] ?? '999'), '>=')
+            && in_array('standalone', $meta['compatible_targets'] ?? [], true)
+            && in_array(self::VERSION, $meta['supported_current_versions'] ?? [], true)
+            && is_string($pin) && preg_match('/^[a-f0-9]{64}$/D', $pin) === 1,
+            'Candidate does not support this standalone release.');
+        $this->target = $target;
+        $this->sources = [self::VERSION => $pin];
+    }
+
+    private function execute(string $action, bool $offline, ?string $snapshot): array
+    {
         self::need(in_array($action, ['check','backup','upgrade','rollback','restore','recover'], true), 'Invalid action.');
         self::need($action === 'check' || $offline, 'Take the site and all writers offline, then supply --offline.');
         self::need(($snapshot !== null) === in_array($action, ['rollback','restore'], true)
             && ($snapshot === null || preg_match('/^[a-f0-9]{24}$/D', $snapshot)), 'Supply --snapshot=ID only for rollback or restore.');
         $release = self::inventory($this->release);
         $this->manifest = $release['MANIFEST.sha256'] ?? '';
+        if ($this->dashboard) {
+            $this->selectDashboardTarget();
+        }
         $this->verify($this->release, $release, false);
         $pending = $this->state . '/pending.json';
         if ($action !== 'check') {
@@ -219,8 +269,13 @@ final class StandaloneUpgrade
             self::need(is_dir($this->state) && !is_link($this->state) && !is_link($this->state . '/lock')
                 && (PHP_OS_FAMILY === 'Windows' || ((fileperms($this->state) & 0077) === 0
                     && fileowner($this->state) === fileowner($this->release))), 'Protect the recovery directory first.');
-            $lock = fopen($this->state . '/lock', 'c');
-            self::need(is_resource($lock) && flock($lock, LOCK_EX | LOCK_NB), 'Another operation is running.');
+            if (!$this->dashboard) {
+                $lock = fopen($this->state . '/lock', 'c');
+                self::need(is_resource($lock) && flock($lock, LOCK_EX | LOCK_NB), 'Another operation is running.');
+                self::need(!is_link($this->state . '/requests.lock'), 'Invalid traffic lock.');
+                $requests = fopen($this->state . '/requests.lock', 'c');
+                self::need(is_resource($requests) && flock($requests, LOCK_EX | LOCK_NB), 'Site still has active requests.');
+            }
         }
         if ($action === 'recover') {
             return $this->recover();
@@ -234,14 +289,20 @@ final class StandaloneUpgrade
             $files, static fn($key): bool => str_starts_with((string) $key, 'database/'), ARRAY_FILTER_USE_KEY
         );
         self::need($missing || $database($current) === $database($release), 'This upgrade cannot change database migrations.');
+        if ($this->dashboard) {
+            $bundled = static fn(array $files): array => array_filter(
+                $files, static fn($key): bool => str_starts_with((string) $key, 'extensions/'), ARRAY_FILTER_USE_KEY
+            );
+            self::need($bundled($current) === $bundled($release), 'Bundled extension changes need a registry migration.');
+        }
         if ($action === 'check') {
-            return ['action' => $action, 'installed' => $version, 'target' => self::VERSION,
-                'upgrade_available' => $version === self::OLD_VERSION, 'sqlite' => 'ok'];
+            return ['action' => $action, 'installed' => $version, 'target' => $this->target,
+                'upgrade_available' => isset($this->sources[$version]), 'sqlite' => 'ok'];
         }
         $code = $data = $this->site;
         $next = $current;
         if ($action === 'upgrade') {
-            self::need($version === self::OLD_VERSION, 'Upgrade requires 12.0.4.');
+            self::need(isset($this->sources[$version]), 'Upgrade requires a supported earlier standalone release.');
             $code = $this->release;
             $next = $release + $runtime;
         } elseif ($snapshot !== null) {
@@ -253,7 +314,7 @@ final class StandaloneUpgrade
             ), 'Snapshot integrity check failed.');
             $old = $this->verify($code, $saved, true);
             if ($action === 'rollback') {
-                self::need($version === self::VERSION && $old === self::OLD_VERSION, 'Rollback needs a 12.0.4 snapshot.');
+                self::need($version === $this->target && isset($this->sources[$old]), 'Rollback needs a supported earlier snapshot.');
                 $next = array_filter($saved, static fn($path): bool => !self::runtime((string) $path), ARRAY_FILTER_USE_KEY) + $runtime;
             } else {
                 $next = $saved;
@@ -264,7 +325,7 @@ final class StandaloneUpgrade
         $id = bin2hex(random_bytes(12));
         $backup = $this->state . '/' . $id;
         $stage = $backup . '.next';
-        self::stage($code, $data, $stage, $next);
+        $this->stage($code, $data, $stage, $next);
         $target = $this->verify($stage, $next, true);
         if ($missing) {
             self::swap($stage, $this->site);
@@ -283,14 +344,23 @@ final class StandaloneUpgrade
                 'id' => $id, 'before' => self::digest($current), 'after' => self::digest($next),
             ], JSON_THROW_ON_ERROR));
             self::swap($pending . '.' . $id, $pending);
+            $switched = false;
             try {
                 self::swap($this->site, $backup);
                 self::swap($stage, $this->site);
+                $switched = true;
+                self::need($next === self::inventory($this->site), 'Installed copy failed verification.');
+                if ($this->dashboard) {
+                    \VazinCMS\StandaloneWebUpdate::invalidateCode($this->site, $next);
+                }
+                self::need(unlink($pending), 'Cannot finalize switch.');
             } catch (Throwable $e) {
+                if ($switched) {
+                    self::swap($this->site, $stage);
+                }
                 $this->recover();
                 throw $e;
             }
-            self::need(unlink($pending), 'Switch completed, verify with --action=recover.');
         }
         return ['action' => $action, 'version' => $target, 'snapshot' => $id, 'recovery_directory' => $this->state];
     }

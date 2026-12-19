@@ -4,7 +4,7 @@ declare(strict_types=1);
 use VazinCMS\Deploy\StandaloneUpgrade;
 use VazinCMS\StandaloneInstallation;
 
-// The optional first argument is the unmodified public 12.0.4 ZIP. CI without
+// The optional first argument is an unmodified public 12.0.4 or 12.0.5 ZIP. CI without
 // this artifact still exercises backup and restore on the current release.
 $root = dirname(__DIR__);
 require $root . '/deploy/StandaloneUpgrade.php';
@@ -43,11 +43,15 @@ $copyRelease = static function (string $to) use ($root, $check): void {
 try {
     $copyRelease($source);
     if (isset($argv[1])) {
-        $check(hash_file('sha256', $argv[1]) === 'be450ad85f214ee953b34a7ac1e7db1160e39231f075d47d2641b69b26d70880', 'old ZIP');
+        $previous = match (hash_file('sha256', $argv[1])) {
+            'be450ad85f214ee953b34a7ac1e7db1160e39231f075d47d2641b69b26d70880' => '12.0.4',
+            '965bc539ec3f7c575492f9ea8573cce45e40449ad8c686fe26b378b34d8e8e93' => '12.0.5',
+            default => throw new RuntimeException('Unexpected previous ZIP'),
+        };
         $archive = new ZipArchive();
         $check($archive->open($argv[1]) === true && $archive->extractTo($tmp), 'old release');
         $archive->close();
-        rename($tmp . '/VazinCMS-12.0.4', $site);
+        rename($tmp . '/VazinCMS-' . $previous, $site);
     } else {
         $copyRelease($site);
     }
@@ -66,7 +70,7 @@ try {
     $check($preview['upgrade_available'] === isset($argv[1]), 'preview');
     $result = $upgrade->run(isset($argv[1]) ? 'upgrade' : 'backup', true);
     $snapshot = $result['snapshot'];
-    $check(trim(file_get_contents($site . '/VERSION')) === '12.0.5' && $runtimeHash() === $before
+    $check(trim(file_get_contents($site . '/VERSION')) === '12.0.6' && $runtimeHash() === $before
         && file_get_contents($file) === 'before', 'runtime preservation');
     $db = new PDO('sqlite:' . $site . '/storage/database.sqlite');
     $check($db->exec("UPDATE cms_pages SET title='Edited after upgrade' WHERE slug='home'") === 1, 'edit');
@@ -75,7 +79,7 @@ try {
     $after = $runtimeHash();
     if (isset($argv[1])) {
         $upgrade->run('rollback', true, $snapshot);
-        $check(trim(file_get_contents($site . '/VERSION')) === '12.0.4' && $runtimeHash() === $after
+        $check(trim(file_get_contents($site . '/VERSION')) === $previous && $runtimeHash() === $after
             && file_get_contents($file) === 'after', 'code rollback lost new content');
     }
     $saved = $result['recovery_directory'] . '/' . $snapshot;
@@ -104,7 +108,7 @@ try {
     file_put_contents($source . '/README.md', 'modified');
     $denied(fn() => $upgrade->run('check', false), 'differ from the manifest');
     echo 'STANDALONE_UPGRADE=PASS preview,offline,backup,integrity,restore,interruption,missing_site'
-        . (isset($argv[1]) ? ',12.0.4_to_12.0.5,rollback_preserves_edits' : '') . PHP_EOL;
+        . (isset($previous) ? ',' . $previous . '_to_12.0.6,rollback_preserves_edits' : '') . PHP_EOL;
 } finally {
     // Remove only this test's private fixture. Never follow links.
     if (is_dir($tmp) && !is_link($tmp) && dirname($tmp) === realpath(sys_get_temp_dir())

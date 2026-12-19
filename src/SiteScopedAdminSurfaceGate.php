@@ -32,7 +32,7 @@ final class SiteScopedAdminSurfaceGate
 
     // Deliberately separate from the shared, role-agnostic route list.
     private const OWNER_TOOLS = [
-        '/admin/backup', '/admin/site-health', '/admin/redirects', '/admin/webhooks',
+        '/admin/backup', '/admin/updates', '/admin/site-health', '/admin/redirects', '/admin/webhooks',
         '/admin/marketplace', '/admin/kb', '/admin/taxonomies',
         '/admin/customizer', '/admin/design', '/admin/layouts', '/admin/template-builder',
         '/admin/widgets', '/admin/users', '/admin/roles', '/admin/profile',
