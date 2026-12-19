@@ -41,10 +41,18 @@ The [admin gate](../src/SiteScopedAdminSurfaceGate.php) and [runtime policy](../
 | Import the official XML again with one trailing newline | 79 additional drafts | 0 additional drafts and 79 previously matched items |
 | Read imported categories and tags through the editor, then export and restore | 363 legacy relationships and zero visible to the editor | 67 categories, 64 tags and 363 links across 58 posts, same link digest after restore to another SQLite database |
 | Apply all seven starter kits to new pages | HTML saved without the editor document | 24 new editable page records and 56 expected menu links checked across four languages, existing home preserved |
-| Read public WordPress posts and pages | Manual XML export | [Local HTTPS snapshot tool](WORDPRESS-REST.md) with no credentials or remote writes. A local HTTPS fixture exported one post and one page, omitted one protected post and produced two importable drafts. An actual WordPress host still needs acceptance. |
+| Read public WordPress posts and pages | Manual XML export | [Local HTTPS snapshot tool](WORDPRESS-REST.md) with no credentials or remote writes. Four drafts from a real local WordPress 7.2 installation. External hosting acceptance is still open. |
 | Preview a local site | PHP development server can return 404 on virtual theme assets | Explicit preview router for virtual assets, with real static assets still handled by PHP |
 
 Matching uses site, import language, WordPress blog URL including its path, and source post ID. Without a shared blog identifier, the exact nonempty original URL plus ID or the same XML apart from trailing whitespace is required. With incomplete metadata, moved sites or a changed URL, duplicates remain possible. Matched drafts are kept even when the source changes. The importer does not update old drafts or repair earlier duplicates. Review protected and scheduled content manually before publishing. The REST snapshot excludes protected content and does not include taxonomies. Use a native WXR export for available terms.
+
+### Local WordPress interoperability rehearsal
+
+The source was WordPress 7.2 on PHP 8.2 with SQLite Database Integration 3.2.1, a disposable database and a loopback HTTPS proxy. The proxy passed two GET requests to the WordPress REST API. The exporter wrote two posts and two pages. A password-protected post was excluded and the unpublished page was absent. In Chrome, the owner uploaded that XML to a clean VazinCMS site, saw four drafts and repeated the upload without creating any more. An imported page returned HTTP 404 before publication. Editing its Persian heading and publishing it produced HTTP 200 with the new heading and original body. This was a one-way snapshot with test content. No production host, live sync or customer migration was involved.
+
+### Portal discovery
+
+The English and Persian introductions, docs, download, theme, extension, developer and changelog routes responded successfully. The public sitemap listed only the homepage. Include the canonical language and documentation URLs after verifying their indexability. Test the download-to-install journey separately from traffic or sales. Asset requests include QA downloads.
 
 ## Next checks in order
 
