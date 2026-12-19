@@ -83,7 +83,7 @@ $check(
 );
 
 $check(
-    str_contains($readme, '# VazinCMS v12.0.4'),
+    str_contains($readme, '# VazinCMS v12.0.5'),
     'README current release missing'
 );
 

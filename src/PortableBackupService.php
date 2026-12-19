@@ -82,7 +82,7 @@ final class PortableBackupService
         return $bundle;
     }
 
-    public static function importBundle(PDO $pdo, int $siteId, string $json, int $actorId): array
+    public static function importBundle(PDO $pdo, int $siteId, string $json, int $actorId, bool $requireChecksums = false): array
     {
         if (strlen($json) > 10 * 1024 * 1024) {
             throw new InvalidArgumentException('حجم فایل پشتیبان بیش از حد مجاز (۱۰ مگابایت) است.');
@@ -102,8 +102,11 @@ final class PortableBackupService
                 }
             }
         }
-        self::verifyDigest($bundle, 'checksum_sha256', $bundle['pages']);
+        $verifiedPages = self::verifyDigest($bundle, 'checksum_sha256', $bundle['pages']);
         $verifiedVisibility = self::verifyDigest($bundle, 'bundle_sha256', array_diff_key($bundle, ['bundle_sha256' => true]));
+        if ($requireChecksums && (!$verifiedPages || !$verifiedVisibility)) {
+            throw new InvalidArgumentException('Missing backup checksums.');
+        }
         $scoped = self::scope($pdo, $siteId);
         if ($scoped) {
             $member = $pdo->prepare(

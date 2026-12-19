@@ -384,14 +384,24 @@ final class TaxonomyService
     public static function publishedPagesForTerm(PDO $pdo, int $siteId, int $termId, string $locale, int $limit = 30): array
     {
         self::ensureSchema($pdo);
-        $now = gmdate('Y-m-d H:i:s');
+        PostMetaService::ensureSchema($pdo);
+        $pageSite = '';
+        $params = ['site' => $siteId, 'visibility_site' => $siteId, 'tid' => $termId,
+            'locale' => $locale, 'now' => gmdate('Y-m-d H:i:s')];
         if (SiteScopeMode::active($pdo)) {
-            $stmt = $pdo->prepare("SELECT p.* FROM cms_pages p INNER JOIN cms_v12_term_links r ON r.object_id = p.id AND r.object_type = 'page' WHERE r.site_id = :site AND r.term_id = :tid AND p.site_id = :site2 AND p.locale = :locale AND p.trash_status = 'active' AND p.status = 'published' AND (p.published_at IS NULL OR p.published_at <= :now) ORDER BY p.id DESC LIMIT " . max(1, min(100, $limit)));
-            $stmt->execute(['site' => $siteId, 'tid' => $termId, 'site2' => $siteId, 'locale' => $locale, 'now' => $now]);
-        } else {
-            $stmt = $pdo->prepare("SELECT p.* FROM cms_pages p INNER JOIN cms_v12_term_links r ON r.object_id = p.id AND r.object_type = 'page' WHERE r.site_id = :site AND r.term_id = :tid AND p.locale = :locale AND p.trash_status = 'active' AND p.status = 'published' AND (p.published_at IS NULL OR p.published_at <= :now) ORDER BY p.id DESC LIMIT " . max(1, min(100, $limit)));
-            $stmt->execute(['site' => $siteId, 'tid' => $termId, 'locale' => $locale, 'now' => $now]);
+            $pageSite = ' AND p.site_id = :page_site';
+            $params['page_site'] = $siteId;
         }
+        // The archive displays excerpts. Omit restricted entries before selecting the page window.
+        $stmt = $pdo->prepare("SELECT p.* FROM cms_pages p
+            INNER JOIN cms_v12_term_links r ON r.object_id = p.id AND r.object_type = 'page'
+            WHERE r.site_id = :site AND r.term_id = :tid {$pageSite}
+            AND p.locale = :locale AND p.trash_status = 'active' AND p.status = 'published'
+            AND (p.published_at IS NULL OR p.published_at <= :now)
+            AND NOT EXISTS (SELECT 1 FROM cms_post_meta m WHERE m.site_id = :visibility_site
+                AND m.page_id = p.id AND (m.post_password <> '' OR m.editorial_state <> 'published'))
+            ORDER BY p.id DESC LIMIT " . max(1, min(100, $limit)));
+        $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 

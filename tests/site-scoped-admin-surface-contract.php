@@ -34,6 +34,17 @@ foreach($blocked as $path){
             'unexpected denial code '.$path);
     }
 }
+$ownerTools = ['backup','marketplace','design','layouts','template-builder','customizer',
+    'widgets','taxonomies','redirects','site-health','webhooks','kb','users','roles','profile'];
+foreach ($ownerTools as $tool) {
+    $path = '/admin/' . $tool;
+    $check(SiteScopedAdminSurfaceGate::ownerTool($path), 'missing owner tool '.$path);
+    $check(!SiteScopedAdminSurfaceGate::allowed($path), 'owner route open to shared roles '.$path);
+    $check(!SiteScopedAdminSurfaceGate::ownerTool($path.'/extra'), 'subpath accepted '.$path);
+}
+foreach (['/admin/finance','/admin/plugins/install','/admin/roles/../backup','/admin/modules/unknown'] as $path) {
+    $check(!SiteScopedAdminSurfaceGate::ownerTool($path), 'unexpected owner route '.$path);
+}
 $app=file_get_contents($root.'/src/App.php');
 $start=strpos((string)$app,'SiteScopedAdminSurfaceGate::allowed($path)');
 $dispatch=strpos((string)$app,'if($this->dispatchCore($path))');

@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require dirname(__DIR__).'/src/SiteUniqueKeys.php';
+require dirname(__DIR__).'/src/SiteAppearanceSettings.php';
 require dirname(__DIR__).'/src/DatabaseTransaction.php';
 require dirname(__DIR__).'/src/SiteDesign.php';
 use VazinCMS\SiteDesign;

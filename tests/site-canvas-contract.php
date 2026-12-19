@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require dirname(__DIR__).'/src/SiteUniqueKeys.php';
+require dirname(__DIR__).'/src/SiteAppearanceSettings.php';
 foreach(['DatabaseTransaction','SiteTemplateBuilder','SiteCanvas','SiteCanvasRenderer','BlockEditor','Security','SiteLocale'] as $f)require dirname(__DIR__).'/src/'.$f.'.php';
 use VazinCMS\{SiteCanvas,SiteCanvasRenderer,SiteTemplateBuilder};
 $count=0;$check=static function(bool $ok,string $name)use(&$count){if(!$ok)throw new RuntimeException('CANVAS_QA_FAIL:'.$name);$count++;echo 'PASS '.$name.PHP_EOL;};

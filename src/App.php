@@ -54,7 +54,20 @@ final class App{
        }
      }
    }
-   if(str_starts_with($path,'/admin')
+   $ownerTool=SiteScopedAdminSurfaceGate::ownerTool($path)
+      && SiteScopedRuntimePolicy::scopedMode(Database::connection());
+   if($ownerTool){
+     header('Cache-Control: no-store');
+     $owner=Auth::requireUser(['owner']);
+     if(!isset($siteUser['id']) || !SiteScopedAdminSurfaceGate::standaloneOwner(
+         Database::connection(), SiteContext::id(), (int)$owner['id']
+     )){http_response_code(403);return;}
+     if(!in_array($method,['GET','POST'],true)){header('Allow: GET, POST');http_response_code(405);return;}
+     if($method==='POST'){
+       try {Security::verifyCsrfToken(is_string($_POST['_csrf']??null)?$_POST['_csrf']:'');}
+       catch(\RuntimeException){http_response_code(419);return;}
+     }
+   } elseif(str_starts_with($path,'/admin')
       &&SiteScopedRuntimePolicy::scopedMode(Database::connection())
       &&!SiteScopedAdminSurfaceGate::allowed($path)) {
      http_response_code(409);
@@ -91,6 +104,18 @@ final class App{
      header('X-Vazin-Cache: MISS');
    }
    if(str_starts_with($path,'/admin'))Access::authorizePath($path);
+   if($ownerTool){
+     switch($path){
+       case '/admin/users': (new Controllers\OwnerAccountsController())->users();return;
+       case '/admin/roles': (new Controllers\OwnerAccountsController())->roles();return;
+       case '/admin/profile': (new Controllers\OwnerAccountsController())->profile();return;
+       case '/admin/webhooks': (new Controllers\OwnerWebhooksController())->handle();return;
+       case '/admin/customizer': (new Controllers\SiteCustomizerController())->handle();return;
+       case '/admin/backup': case '/admin/marketplace': case '/admin/site-health':
+       case '/admin/redirects':
+         (new Controllers\StandaloneToolsController())->handle($path,$owner);return;
+     }
+   }
    if($method==='GET'&&!str_starts_with($path,'/admin')&&!str_starts_with($path,'/api')&&!str_starts_with($path,'/module-assets')&&!str_starts_with($path,'/theme-assets')&&!str_starts_with($path,'/uploads')){
      ExtensionRuntime::emit('page.viewed',['path'=>$path,'referrer'=>(string)($_SERVER['HTTP_REFERER']??''),'user_agent'=>(string)($_SERVER['HTTP_USER_AGENT']??''),'ip'=>(string)($_SERVER['REMOTE_ADDR']??'')]);
    }

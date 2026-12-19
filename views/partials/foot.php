@@ -1,7 +1,7 @@
 <?php if (defined('VAZIN_ADMIN_FOOT_RENDERED')) return; define('VAZIN_ADMIN_FOOT_RENDERED',true); ?>
 </main>
 <?php if ($currentUser): ?>
-    <footer class="cms-workspace-footer"><span>VazinCMS · مدیریت محتوا</span><span>نسخه <?= VazinCMS\Security::e((string)$appVersion) ?> · محیط کاندیدا</span></footer>
+    <footer class="cms-workspace-footer"><span>VazinCMS · مدیریت محتوا</span><span>نسخه <bdi dir="ltr"><?= VazinCMS\Security::e((string)$appVersion) ?></bdi></span></footer>
   </div>
 </div>
 <?php else: ?>

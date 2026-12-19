@@ -215,6 +215,10 @@ final class SiteScopedContentRepository
     {
         $this->role($actorId,['owner','admin','editor']);
         if (preg_match('#^/[A-Za-z0-9/_\-.]{1,498}$#D',$source)!==1
+            || str_starts_with($source,'//') || str_starts_with($target,'//')
+            || str_contains($target,'\\') || preg_match('/[\x00-\x20\x7f]/',$target)
+            || strlen($target)>2048
+            || (str_starts_with($target,'/') && rtrim($source,'/')===rtrim((string)parse_url($target,PHP_URL_PATH),'/'))
             || !in_array($statusCode,[301,302,307,308],true)
             || !(str_starts_with($target,'/') ||
                  (filter_var($target,FILTER_VALIDATE_URL) &&

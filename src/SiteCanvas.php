@@ -216,10 +216,7 @@ final class SiteCanvas
             $history=array_slice($history,0,self::HISTORY_LIMIT);
             $raw=json_encode(['schema'=>1,'revision'=>bin2hex(random_bytes(16)),'snapshot'=>$next,'history'=>$history],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
             if(strlen($raw)>6000000)throw new RuntimeException('canvas_storage_limit');
-            $params=['k'=>self::KEY,'v'=>$raw];
-            $columns='setting_key,setting_value';$values=':k,:v';$conflict='setting_key';
-            if($this->scoped){$columns='site_id,'.$columns;$values=':s,'.$values;$conflict='site_id,'.$conflict;$params['s']=$this->siteId;}
-            $this->pdo->prepare('INSERT INTO cms_settings('.$columns.') VALUES('.$values.') ON CONFLICT('.$conflict.') DO UPDATE SET setting_value=excluded.setting_value,updated_at=CURRENT_TIMESTAMP')->execute($params);
+            SiteAppearanceSettings::write($this->pdo, $this->scoped ? $this->siteId : null, self::KEY, $raw);
             return $this->state();
         });
     }
