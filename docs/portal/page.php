@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 $repo = 'https://github.com/MohammadVazin/VazinCMS';
 $tag = $repo . '/releases/tag/v' . $version;
-$zip = $repo . '/releases/download/v' . $version . '/VazinCMS-' . $version . '.zip';
+$zip = !empty($mirror) ? '/download/VazinCMS.zip'
+    : $repo . '/releases/download/v' . $version . '/VazinCMS-' . $version . '.zip';
 $guide = $repo . '/blob/v' . $version . '/docs/' . ($fa ? 'INSTALL-FA.md' : 'INSTALL.md');
 $persian = '/about/fa/';
 $origin = 'https://cms.vazin.online';
@@ -44,7 +45,7 @@ $t = static fn(string $english, string $farsi): string => $fa ? $farsi : $englis
       <h1 id="intro"><?= $t('Publish in more than one language. Host it yourself.', 'به چند زبان منتشر کنید و سایت را خودتان میزبانی کنید.') ?></h1>
       <p><?= $t('Build and publish with VazinCMS, a free, open-source CMS with a visual block editor, multilingual content and built-in publishing roles.', 'با وزین سی‌ام‌اس، سیستم مدیریت محتوای رایگان و متن‌باز، سایت خود را با ویرایشگر بلوکی، محتوای چندزبانه و نقش‌های انتشار بسازید.') ?></p>
       <div class="actions">
-        <a class="button primary" href="<?= $zip ?>"><?= $t('Download ZIP', 'دریافت فایل ZIP') ?></a>
+        <a class="button primary" href="<?= $zip ?>"><?= $t('Download ZIP', '<span>دریافت فایل <bdi dir="ltr">ZIP</bdi></span>') ?></a>
         <a class="button" href="<?= $guide ?>"><?= $t('Installation guide', 'راهنمای نصب') ?></a>
       </div>
     </section>
@@ -59,18 +60,18 @@ $t = static fn(string $english, string $farsi): string => $fa ? $farsi : $englis
       </article>
       <article>
         <h2><?= $t('Independent installation', 'نصب مستقل') ?></h2>
-        <p><?= $t('Install on compatible PHP hosting using SQLite and create your own local administrator account.', 'روی هاست سازگار با PHP نصب کنید، از SQLite استفاده کنید و حساب مدیر محلی بسازید.') ?></p>
+        <p><?= $t('Install on compatible PHP hosting using SQLite and create your own local administrator account.', 'روی هاست سازگار با <bdi dir="ltr">PHP</bdi> نصب کنید، از <bdi dir="ltr">SQLite</bdi> استفاده کنید و حساب مدیر محلی بسازید.') ?></p>
       </article>
     </section>
     <section class="download" id="download" aria-labelledby="get-release">
       <h2 id="get-release"><?= $t('Install VazinCMS', 'نصب وزین سی‌ام‌اس') ?> <bdi dir="ltr"><?= $version ?></bdi></h2>
-      <p><?= $t('For a new site, use PHP 8.2 or newer with PDO SQLite, mbstring, cURL, OpenSSL and SimpleXML. Browser setup needs HTTPS and a web root pointing to the package’s public directory.', 'برای سایت جدید به PHP نسخهٔ ۸.۲ به بالا و افزونه‌های PDO SQLite، mbstring، cURL، OpenSSL و SimpleXML نیاز دارید. نصب مرورگری به HTTPS نیاز دارد و ریشهٔ وب باید روی پوشهٔ public بسته تنظیم شود.') ?></p>
+      <p><?= $t('For a new site, use PHP 8.2 or newer with PDO SQLite, mbstring, cURL, OpenSSL and SimpleXML. Browser setup needs HTTPS and a web root pointing to the package’s public directory.', 'برای سایت جدید به <bdi dir="ltr">PHP</bdi> نسخهٔ ۸.۲ به بالا و افزونه‌های <bdi dir="ltr">PDO SQLite</bdi>، <bdi dir="ltr">mbstring</bdi>، <bdi dir="ltr">cURL</bdi>، <bdi dir="ltr">OpenSSL</bdi> و <bdi dir="ltr">SimpleXML</bdi> نیاز دارید. نصب مرورگری به <bdi dir="ltr">HTTPS</bdi> نیاز دارد و ریشهٔ وب باید روی پوشهٔ <bdi dir="ltr">public</bdi> بسته تنظیم شود.') ?></p>
       <div class="actions">
-        <a class="button primary" href="<?= $zip ?>"><?= $t('Download ZIP', 'دریافت فایل ZIP') ?></a>
-        <a class="button" href="<?= $zip ?>.sha256"><?= $t('SHA-256 checksum', 'چک‌سام SHA-256') ?></a>
+        <a class="button primary" href="<?= $zip ?>"><?= $t('Download ZIP', '<span>دریافت فایل <bdi dir="ltr">ZIP</bdi></span>') ?></a>
+        <a class="button" href="<?= $zip ?>.sha256"><?= $t('SHA-256 checksum', '<span>چک‌سام <bdi dir="ltr">SHA-256</bdi></span>') ?></a>
         <a href="<?= $tag ?>"><?= $t('Release notes', 'یادداشت انتشار') ?></a>
       </div>
-      <p><?= $t('Moving from WordPress? The WXR importer supports pages and posts. Plan a separate check for media, URLs, themes and plugin data before switching your site.', 'از وردپرس مهاجرت می‌کنید؟ درون‌ریز WXR از برگه‌ها و نوشته‌ها پشتیبانی می‌کند. پیش از تغییر سایت، رسانه‌ها، نشانی‌ها، قالب و داده‌های افزونه‌ها را جداگانه بررسی کنید.') ?></p>
+      <p><?= $t('Moving from WordPress? The WXR importer supports pages and posts. Plan a separate check for media, URLs, themes and plugin data before switching your site.', 'از وردپرس مهاجرت می‌کنید؟ درون‌ریز <bdi dir="ltr">WXR</bdi> از برگه‌ها و نوشته‌ها پشتیبانی می‌کند. پیش از تغییر سایت، رسانه‌ها، نشانی‌ها، قالب و داده‌های افزونه‌ها را جداگانه بررسی کنید.') ?></p>
     </section>
   </main>
   <footer class="shell footer">

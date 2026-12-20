@@ -29,6 +29,17 @@ final class OfficialUpdateSource
     /** The caller owns cleanup of the private, disposable staging directory. */
     public static function stage(array $release, string $emptyPrivateDirectory): string
     {
+        return self::fetch($release, $emptyPrivateDirectory, false);
+    }
+
+    /** Return the original ZIP only after validating the full package. Caller removes the private tree. */
+    public static function verifiedArchive(array $release, string $emptyPrivateDirectory): string
+    {
+        return self::fetch($release, $emptyPrivateDirectory, true);
+    }
+
+    private static function fetch(array $release, string $emptyPrivateDirectory, bool $keepArchive): string
+    {
         self::need(class_exists(ZipArchive::class), 'The PHP zip extension is required.');
         $directory = self::privateDirectory($emptyPrivateDirectory);
         // Never trust a cached or browser-supplied digest, version, path or URL.
@@ -47,9 +58,10 @@ final class OfficialUpdateSource
             } finally {
                 fclose($stream);
             }
-            return self::extract($archive, $directory, $current);
+            $root = self::extract($archive, $directory, $current);
+            return $keepArchive ? $archive : $root;
         } finally {
-            @unlink($archive);
+            if (!$keepArchive || !isset($root)) @unlink($archive);
         }
     }
 
