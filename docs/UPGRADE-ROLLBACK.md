@@ -47,4 +47,8 @@ php scripts/standalone-upgrade.php --site=/srv/my-site --action=restore --snapsh
 php scripts/standalone-upgrade.php --site=/srv/my-site --action=recover --offline
 ```
 
+After an interruption, `recover` reports `previous` when the original site is active again. A result of `switched` includes the snapshot ID of the displaced site. For a full restore, that snapshot may be the only copy of edits made after the selected backup.
+
+The original 12.0.7 ZIP can report `switched` without verifying the displaced copy. The recovery tool in this source revision checks those files against both the saved checksum and the pending operation before accepting a completed switch. If it reports a missing or changed snapshot, an invalid recovery record or an ambiguous state, keep traffic and writers stopped. Preserve the active site and the entire private recovery directory, including `pending.json`, any `.next` directory and the original `.sha256` files. Do not remove the record or regenerate a checksum to force success. Recover the exact missing or damaged files from an independent verified copy where possible, then retry `recover` offline.
+
 Repeat the preview and site checks. Use the matching prior release for any historical managed rollback. The standalone updater never runs the older managed installer. [راهنمای فارسی](UPGRADE-ROLLBACK-FA.md)
