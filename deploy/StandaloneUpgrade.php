@@ -159,6 +159,20 @@ final class StandaloneUpgrade
         }
     }
 
+    private static function copyAccess(string $model, string $target, int $mask = 0777, int $ownerBits = 0): void
+    {
+        $source = stat($model);
+        self::need($source !== false, 'Cannot read site permissions.');
+        $mode = ($source['mode'] & $mask) | $ownerBits;
+        // A new copy inherits the staging group. If the group has different rights
+        // from everyone else, copying mode bits alone can grant access to the wrong users.
+        if ((($mode >> 3) & 7) !== ($mode & 7) && filegroup($target) !== $source['gid']) {
+            self::need(function_exists('chgrp') && chgrp($target, $source['gid']),
+                'Cannot preserve site group access.');
+        }
+        self::need(chmod($target, $mode), 'Cannot preserve site permissions.');
+    }
+
     private function stage(string $code, string $data, string $stage, array $files): void
     {
         self::need(mkdir($stage, 0700), 'Cannot create private staging directory.');
@@ -171,7 +185,6 @@ final class StandaloneUpgrade
                 self::need(copy($from, $to), 'Cannot stage site file. Check available disk space.');
             }
             if (PHP_OS_FAMILY !== 'Windows') {
-                $mode = fileperms($from) & 0777;
                 if ($this->dashboard && ($path === 'public' || str_starts_with((string) $path, 'public/'))
                     && !self::runtime((string) $path)) {
                     // Private extraction permissions would otherwise prevent a
@@ -181,9 +194,10 @@ final class StandaloneUpgrade
                     if ($directory ? !is_dir($model) : !is_file($model)) {
                         $model = $data . ($directory ? '/public' : '/public/index.php');
                     }
-                    $mode = $directory ? 0700 | (fileperms($model) & 0055) : 0600 | (fileperms($model) & 0044);
+                    self::copyAccess($model, $to, $directory ? 0055 : 0044, $directory ? 0700 : 0600);
+                } else {
+                    self::copyAccess($from, $to);
                 }
-                self::need(chmod($to, $mode), 'Cannot preserve site permissions.');
             }
         }
         self::need($files === self::inventory($stage), 'Staged copy verification failed.');
@@ -356,6 +370,12 @@ final class StandaloneUpgrade
         $stage = $backup . '.next';
         $this->stage($code, $data, $stage, $next);
         $target = $this->verify($stage, $next, true);
+        if (PHP_OS_FAMILY !== 'Windows') {
+            // The private parent stays 0700. Record traversal on independent backups,
+            // then use the snapshot root only when there is no live root to preserve.
+            $mask = ($missing || $action === 'backup') ? 0755 : 0777;
+            self::copyAccess($missing ? $code : $this->site, $stage, $mask);
+        }
         if ($missing) {
             self::swap($stage, $this->site);
             return ['action' => 'restore', 'version' => $target, 'restored_from' => $snapshot,
@@ -366,9 +386,6 @@ final class StandaloneUpgrade
         if ($action === 'backup') {
             self::swap($stage, $backup);
         } else {
-            if (PHP_OS_FAMILY !== 'Windows') {
-                self::need(chmod($stage, fileperms($this->site) & 0777), 'Cannot preserve site root permissions.');
-            }
             self::write($pending . '.' . $id, json_encode([
                 'id' => $id, 'before' => self::digest($current), 'after' => self::digest($next),
             ], JSON_THROW_ON_ERROR));

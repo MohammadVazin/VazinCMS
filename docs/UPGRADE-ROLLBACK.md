@@ -51,4 +51,12 @@ After an interruption, `recover` reports `previous` when the original site is ac
 
 The original 12.0.7 ZIP can report `switched` without verifying the displaced copy. The recovery tool in this source revision checks those files against both the saved checksum and the pending operation before accepting a completed switch. If it reports a missing or changed snapshot, an invalid recovery record or an ambiguous state, keep traffic and writers stopped. Preserve the active site and the entire private recovery directory, including `pending.json`, any `.next` directory and the original `.sha256` files. Do not remove the record or regenerate a checksum to force success. Recover the exact missing or damaged files from an independent verified copy where possible, then retry `recover` offline.
 
+### Media after a missing-directory restore
+
+On Linux, this source revision preserves root read and traversal permissions in new standalone backups. A restore into a missing directory uses the snapshot root, without granting group or public write access to that root. Replacing an existing site keeps its current root permissions. Where group rights differ from other users’ rights, the tool must be able to reproduce the original group. It stops before activation if it cannot.
+
+Keep the private recovery parent at `0700` and preserve Unix permissions and groups when copying snapshots between disks. The checksum covers paths and contents, not permissions or group membership. Earlier independent backups may have only `0700` on their root. Restore keeps that restriction. Use your previous hosting configuration to review access instead of opening the whole site.
+
+Before reopening traffic, check a known upload and the local font through the actual web server. If it returns 403, check traversal on each parent and the web server’s group membership. Keep `.env`, `storage/` and the recovery parent private. A private uploads directory stays private.
+
 Repeat the preview and site checks. Use the matching prior release for any historical managed rollback. The standalone updater never runs the older managed installer. [راهنمای فارسی](UPGRADE-ROLLBACK-FA.md)

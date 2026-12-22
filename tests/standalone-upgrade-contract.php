@@ -64,6 +64,19 @@ try {
     $check(!file_exists($tmp . '/.vazincms-site'), 'unapproved write');
     $file = $site . '/public/uploads/fixture.txt';
     file_put_contents($file, 'before');
+    $unix = PHP_OS_FAMILY !== 'Windows';
+    $mode = static function (string $path): int {
+        clearstatcache(true, $path);
+        return fileperms($path) & 0777;
+    };
+    if ($unix) {
+        // Hosts can allow a separate static server to traverse the root without listing it.
+        $rootMode = isset($argv[1]) ? 0750 : 0711;
+        chmod($site, $rootMode);
+        chmod($site . '/public', 0755);
+        chmod($site . '/public/uploads', 0755);
+        chmod($file, 0644);
+    }
     $runtimeHash = static fn(): array => array_map(static fn(string $path): string =>
         hash_file('sha256', $site . '/' . $path), ['.env', 'storage/database.sqlite', 'storage/installed.lock']);
     $before = $runtimeHash();
@@ -96,7 +109,9 @@ try {
     $denied(fn() => $upgrade->run('restore', true, $snapshot), 'Snapshot integrity');
     $check($runtimeHash() === $after && file_get_contents($file) === 'after', 'invalid restore touched data');
     file_put_contents($saved . '/public/uploads/fixture.txt', 'before');
+    if ($unix) chmod($site, 0700);
     $restored = $upgrade->run('restore', true, $snapshot);
+    $check(!$unix || $mode($site) === 0700, 'restore widened the existing site root');
     $check($runtimeHash() === $before && file_get_contents($file) === 'before', 'full restore');
     $check(file_get_contents($result['recovery_directory'] . '/' . $restored['snapshot'] . '/public/uploads/fixture.txt')
         === 'after', 'restore overwrote new data');
@@ -192,9 +207,24 @@ try {
     rename($site, $tmp . '/retained');
     $upgrade->run('restore', true, $snapshot);
     $check($runtimeHash() === $before && file_get_contents($file) === 'before', 'missing site recovery');
+    if ($unix) {
+        $check($mode($site) === $rootMode && $mode($site . '/public') === 0755
+            && $mode($site . '/public/uploads') === 0755 && $mode($file) === 0644,
+            'missing-site restore lost static file access');
+        $check($mode($state) === 0700 && ($mode($site . '/.env') & 0077) === 0
+            && ($mode($site . '/storage') & 0077) === 0, 'restore exposed private files');
+
+        // Old independent backups retained only 0700. Never infer wider access from public/.
+        chmod($saved, 0700);
+        rename($site, $tmp . '/retained-public');
+        $upgrade->run('restore', true, $snapshot);
+        $check($mode($site) === 0700 && $runtimeHash() === $before && file_get_contents($file) === 'before',
+            'private or legacy snapshot gained access');
+    }
     file_put_contents($source . '/README.md', 'modified');
     $denied(fn() => $upgrade->run('check', false), 'differ from the manifest');
     echo 'STANDALONE_UPGRADE=PASS preview,offline,backup,integrity,restore,interruption,retained_snapshot,identical_restore,missing_site'
+        . ($unix ? ',root_mode,private_recovery' : '')
         . (isset($previous) ? ',' . $previous . '_to_12.0.7,rollback_preserves_edits' : '') . PHP_EOL;
 } finally {
     // Remove only this test's private fixture. Never follow links.
