@@ -130,9 +130,12 @@ final class StandaloneUpgrade
             self::need(!isset($files['storage/database.sqlite' . $suffix]), 'SQLite sidecars present. Stop all writers first.');
         }
         if ($checkDatabase) {
-            $db = new PDO('sqlite:' . $root . '/storage/database.sqlite', null, null, [
+            // The CLI treats deprecations as errors. Keep the driver's numeric option key intact.
+            $readOnly = PHP_VERSION_ID >= 80400
+                ? [\Pdo\Sqlite::ATTR_OPEN_FLAGS => \Pdo\Sqlite::OPEN_READONLY]
+                : [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY];
+            $db = new PDO('sqlite:' . $root . '/storage/database.sqlite', null, null, $readOnly + [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY,
             ]);
             self::need($db->query('PRAGMA integrity_check')->fetchColumn() === 'ok'
                 && $db->query('PRAGMA foreign_key_check')->fetch() === false
@@ -156,6 +159,20 @@ final class StandaloneUpgrade
         }
     }
 
+    private static function copyAccess(string $model, string $target, int $mask = 0777, int $ownerBits = 0): void
+    {
+        $source = stat($model);
+        self::need($source !== false, 'Cannot read site permissions.');
+        $mode = ($source['mode'] & $mask) | $ownerBits;
+        // A new copy inherits the staging group. If the group has different rights
+        // from everyone else, copying mode bits alone can grant access to the wrong users.
+        if ((($mode >> 3) & 7) !== ($mode & 7) && filegroup($target) !== $source['gid']) {
+            self::need(function_exists('chgrp') && chgrp($target, $source['gid']),
+                'Cannot preserve site group access.');
+        }
+        self::need(chmod($target, $mode), 'Cannot preserve site permissions.');
+    }
+
     private function stage(string $code, string $data, string $stage, array $files): void
     {
         self::need(mkdir($stage, 0700), 'Cannot create private staging directory.');
@@ -168,7 +185,6 @@ final class StandaloneUpgrade
                 self::need(copy($from, $to), 'Cannot stage site file. Check available disk space.');
             }
             if (PHP_OS_FAMILY !== 'Windows') {
-                $mode = fileperms($from) & 0777;
                 if ($this->dashboard && ($path === 'public' || str_starts_with((string) $path, 'public/'))
                     && !self::runtime((string) $path)) {
                     // Private extraction permissions would otherwise prevent a
@@ -178,9 +194,10 @@ final class StandaloneUpgrade
                     if ($directory ? !is_dir($model) : !is_file($model)) {
                         $model = $data . ($directory ? '/public' : '/public/index.php');
                     }
-                    $mode = $directory ? 0700 | (fileperms($model) & 0055) : 0600 | (fileperms($model) & 0044);
+                    self::copyAccess($model, $to, $directory ? 0055 : 0044, $directory ? 0700 : 0600);
+                } else {
+                    self::copyAccess($from, $to);
                 }
-                self::need(chmod($to, $mode), 'Cannot preserve site permissions.');
             }
         }
         self::need($files === self::inventory($stage), 'Staged copy verification failed.');
@@ -192,23 +209,52 @@ final class StandaloneUpgrade
         self::need(!file_exists($to) && !is_link($to) && rename($from, $to), 'Directory switch failed.');
     }
 
+    /** Check retained bytes against their receipt and, during recovery, this exact switch. */
+    private static function snapshotInventory(string $path, ?string $expected = null): array
+    {
+        $receipt = $path . '.sha256';
+        self::need(is_file($receipt) && !is_link($receipt), 'Snapshot integrity check failed.');
+        $hash = trim((string) file_get_contents($receipt));
+        self::need($expected === null || hash_equals($expected, $hash), 'Snapshot integrity check failed.');
+        $files = self::inventory($path);
+        self::need(hash_equals($hash, self::digest($files)), 'Snapshot integrity check failed.');
+        return $files;
+    }
+
     private function recover(): array
     {
         $journal = $this->state . '/pending.json';
         self::need(is_file($journal) && !is_link($journal), 'No pending switch.');
         $record = json_decode((string) file_get_contents($journal), true, 8, JSON_THROW_ON_ERROR);
-        $id = $record['id'];
-        self::need(preg_match('/^[a-f0-9]{24}$/D', $id) === 1, 'Invalid recovery record.');
+        $id = $record['id'] ?? null;
+        self::need(is_string($id) && preg_match('/^[a-f0-9]{24}$/D', $id)
+            && is_string($record['before'] ?? null) && preg_match('/^[a-f0-9]{64}$/D', $record['before'])
+            && is_string($record['after'] ?? null) && preg_match('/^[a-f0-9]{64}$/D', $record['after']),
+            'Invalid recovery record.');
+
         $before = $this->state . '/' . $id;
-        if (!file_exists($this->site)) {
-            self::need(self::digest(self::inventory($before)) === $record['before'], 'Previous directory changed.');
-            self::swap($before, $this->site);
+        $stage = $before . '.next';
+        $missing = !file_exists($this->site);
+        $switched = !$missing && (file_exists($before) || is_link($before));
+        if ($missing || $switched) {
+            // The displaced site may be the only copy of edits newer than a restored backup.
+            self::snapshotInventory($before, $record['before']);
+            if ($missing) {
+                self::swap($before, $this->site);
+            }
         }
+
         $digest = self::digest(self::inventory($this->site));
-        self::need($digest === $record['before'] || $digest === $record['after'], 'Ambiguous state. Keep site offline.');
+        self::need($digest === $record[$switched ? 'after' : 'before'], 'Ambiguous state. Keep site offline.');
+        // An identical restore has equal digests. Only a staged directory distinguishes
+        // a switch that never started from a completed switch that lost its snapshot.
+        if (!$missing && $record['before'] === $record['after']) {
+            self::need(!is_link($stage) && ($switched ? !file_exists($stage) : is_dir($stage)),
+                'Ambiguous state. Keep site offline.');
+        }
         self::need(unlink($journal), 'Could not clear recovery record.');
-        return ['action' => 'recover', 'state' => $digest === $record['before'] ? 'previous' : 'switched',
-            'snapshot' => is_dir($before) ? $id : null];
+        return ['action' => 'recover', 'state' => $switched ? 'switched' : 'previous',
+            'snapshot' => $switched ? $id : null];
     }
 
     /** @return array<string,mixed> */
@@ -308,11 +354,7 @@ final class StandaloneUpgrade
             $next = $release + $runtime;
         } elseif ($snapshot !== null) {
             $code = $this->state . '/' . $snapshot;
-            $saved = self::inventory($code);
-            $receipt = $code . '.sha256';
-            self::need(is_file($receipt) && !is_link($receipt) && hash_equals(
-                trim((string) file_get_contents($receipt)), self::digest($saved)
-            ), 'Snapshot integrity check failed.');
+            $saved = self::snapshotInventory($code);
             $old = $this->verify($code, $saved, true);
             if ($action === 'rollback') {
                 self::need($version === $this->target && isset($this->sources[$old]), 'Rollback needs a supported earlier snapshot.');
@@ -328,6 +370,12 @@ final class StandaloneUpgrade
         $stage = $backup . '.next';
         $this->stage($code, $data, $stage, $next);
         $target = $this->verify($stage, $next, true);
+        if (PHP_OS_FAMILY !== 'Windows') {
+            // The private parent stays 0700. Record traversal on independent backups,
+            // then use the snapshot root only when there is no live root to preserve.
+            $mask = ($missing || $action === 'backup') ? 0755 : 0777;
+            self::copyAccess($missing ? $code : $this->site, $stage, $mask);
+        }
         if ($missing) {
             self::swap($stage, $this->site);
             return ['action' => 'restore', 'version' => $target, 'restored_from' => $snapshot,
@@ -338,9 +386,6 @@ final class StandaloneUpgrade
         if ($action === 'backup') {
             self::swap($stage, $backup);
         } else {
-            if (PHP_OS_FAMILY !== 'Windows') {
-                self::need(chmod($stage, fileperms($this->site) & 0777), 'Cannot preserve site root permissions.');
-            }
             self::write($pending . '.' . $id, json_encode([
                 'id' => $id, 'before' => self::digest($current), 'after' => self::digest($next),
             ], JSON_THROW_ON_ERROR));
