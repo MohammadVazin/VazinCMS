@@ -114,9 +114,9 @@ $recovery = $source . '/docs/' . $t('UPGRADE-ROLLBACK.md', 'UPGRADE-ROLLBACK-FA.
     <?php if ($installed && $document !== ''): ?>
       <details class="local-source">
         <summary><?= $t('Original document bundled with this installation', 'متن اصلی سند همراه این نصب') ?></summary>
-        <div lang="<?= $documentFa ? 'fa' : 'en' ?>" dir="<?= $documentFa ? 'rtl' : 'ltr' ?>"><?=
+        <div><div class="bundled-document" lang="<?= $documentFa ? 'fa' : 'en' ?>" dir="<?= $documentFa ? 'rtl' : 'ltr' ?>"><?=
           htmlspecialchars($document, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-        ?></div>
+        ?></div></div>
       </details>
     <?php endif; ?>
     </article>
