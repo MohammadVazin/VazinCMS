@@ -52,6 +52,7 @@ final class SiteCanvasRenderer
     }
     public static function archive(array $data):string
     {
+        $labels=SiteLocale::labels((string)($data['locale']??'en'));
         $html='<div class="vz-canvas-archive-list">';
         foreach($data['items'] as $item){
             if(preg_match('/\A[a-z0-9][a-z0-9-]{0,188}\z/D',(string)$item['slug'])!==1)continue;
@@ -59,9 +60,9 @@ final class SiteCanvasRenderer
             $excerpt=mb_substr(trim(strip_tags((string)$item['body'])),0,180);
             $html.='<article data-archive-id="'.(int)$item['id'].'"><h2><a href="'.self::e($url).'">'.self::e((string)$item['title']).'</a></h2><p>'.self::e($excerpt).'</p></article>';
         }
-        if(!$data['items'])$html.='<p data-archive-empty>هنوز نوشته‌ای منتشر نشده است.</p>';
-        $html.='</div><nav class="vz-canvas-pagination" aria-label="صفحه‌بندی آرشیو">';
-        foreach([-1=>'قبلی',1=>'بعدی'] as $delta=>$label){
+        if(!$data['items'])$html.='<p data-archive-empty>'.self::e($labels['empty']).'</p>';
+        $html.='</div><nav class="vz-canvas-pagination" aria-label="'.self::e($labels['pagination']).'">';
+        foreach([-1=>$labels['prev'],1=>$labels['next']] as $delta=>$label){
             $next=$data['page']+$delta;
             if($next>=1&&$next<=$data['pages'])$html.='<a rel="'.($delta<0?'prev':'next').'" href="/'.rawurlencode($data['locale']).'/archive?p='.$next.'">'.$label.'</a>';
         }

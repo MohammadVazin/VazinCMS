@@ -12,25 +12,23 @@ final class FeedService
      */
     public static function recentPosts(PDO $pdo, int $siteId, ?string $locale = null, int $limit = 25): array
     {
-        $now = gmdate('Y-m-d H:i:s');
         $limit = max(1, min(100, $limit));
+        $params = [];
+        $where = ["p.content_type = 'post'", "p.status = 'published'", "p.trash_status = 'active'"];
         if (SiteScopeMode::active($pdo)) {
-            if ($locale !== null && $locale !== '') {
-                $stmt = $pdo->prepare("SELECT id, locale, slug, title, body, meta_description, published_at, created_at, updated_at FROM cms_pages WHERE site_id = :site AND locale = :locale AND content_type = 'post' AND status = 'published' AND trash_status = 'active' AND (published_at IS NULL OR published_at <= :now) ORDER BY id DESC LIMIT {$limit}");
-                $stmt->execute(['site' => $siteId, 'locale' => $locale, 'now' => $now]);
-            } else {
-                $stmt = $pdo->prepare("SELECT id, locale, slug, title, body, meta_description, published_at, created_at, updated_at FROM cms_pages WHERE site_id = :site AND content_type = 'post' AND status = 'published' AND trash_status = 'active' AND (published_at IS NULL OR published_at <= :now) ORDER BY id DESC LIMIT {$limit}");
-                $stmt->execute(['site' => $siteId, 'now' => $now]);
-            }
-        } else {
-            if ($locale !== null && $locale !== '') {
-                $stmt = $pdo->prepare("SELECT id, locale, slug, title, body, meta_description, published_at, created_at, updated_at FROM cms_pages WHERE locale = :locale AND content_type = 'post' AND status = 'published' AND trash_status = 'active' AND (published_at IS NULL OR published_at <= :now) ORDER BY id DESC LIMIT {$limit}");
-                $stmt->execute(['locale' => $locale, 'now' => $now]);
-            } else {
-                $stmt = $pdo->prepare("SELECT id, locale, slug, title, body, meta_description, published_at, created_at, updated_at FROM cms_pages WHERE content_type = 'post' AND status = 'published' AND trash_status = 'active' AND (published_at IS NULL OR published_at <= :now) ORDER BY id DESC LIMIT {$limit}");
-                $stmt->execute(['now' => $now]);
-            }
+            $where[] = 'p.site_id = :site';
+            $params['site'] = $siteId;
         }
+        if ($locale !== null && $locale !== '') {
+            $where[] = 'p.locale = :locale';
+            $params['locale'] = $locale;
+        }
+        $where[] = PostMetaService::publicListing($pdo, $siteId, $params);
+        $stmt = $pdo->prepare(
+            'SELECT p.id,p.locale,p.slug,p.title,p.body,p.meta_description,p.published_at,p.created_at,p.updated_at ' .
+            'FROM cms_pages p WHERE ' . implode(' AND ', $where) . " ORDER BY p.id DESC LIMIT $limit"
+        );
+        $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 

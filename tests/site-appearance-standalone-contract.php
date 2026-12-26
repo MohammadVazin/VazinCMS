@@ -74,8 +74,14 @@ try {
     $archive = static fn() => TaxonomyService::publishedPagesForTerm($db, $id, $termId, 'en');
     $recent = static fn() => WidgetService::publicAreas($db, $id, 'en', 'blog_sidebar')['blog_sidebar'] ?? '';
     $check(count($archive()) === 1 && str_contains($recent(), 'Post test'), 'public archive and recent posts');
+    $feed = static fn() => \VazinCMS\FeedService::recentPosts($db, $id, 'en');
+    $check(count($feed()) === 1, 'published article missing in feeds');
+    $check($canvas->archive('en')['total'] === 1 && count($settings->latestPosts('en')) === 1, 'public posts list');
     foreach ([['editorial_state' => 'private'], ['editorial_state' => 'published', 'post_password' => 'restricted']] as $meta) {
         PostMetaService::save($db, $id, $postId, $meta);
+        $check($feed() === [], 'restricted article in feeds');
+        $hidden = $canvas->archive('en');
+        $check($hidden['total'] === 0 && $hidden['items'] === [] && $settings->latestPosts('en') === [], 'hidden home and paged archive');
         $check($archive() === [] && !str_contains($recent(), 'Post test'), 'hidden archive and recent posts');
     }
 

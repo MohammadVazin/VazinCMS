@@ -6,6 +6,83 @@ final class SiteLocale
 {
     public const NAMES = ['ru'=>'Русский','en'=>'English','fa'=>'فارسی','ar'=>'العربية','tr'=>'Türkçe','hy'=>'Հայերեն','kk'=>'Қазақша','tg'=>'Тоҷикӣ','zh'=>'中文'];
 
+    /** UI copy is separate from site-authored content and must never translate a title or a query. */
+    public static function labels(string $locale): array
+    {
+        $index = ['en' => 0, 'fa' => 1, 'ar' => 2, 'ru' => 3][$locale] ?? 0;
+        return array_map(static fn(array $row): string => $row[$index], [
+            'home' => ['Home', 'خانه', 'الرئيسية', 'Главная'],
+            'search' => ['Search', 'جست‌وجو', 'بحث', 'Поиск'],
+            'find' => ['Search this site', 'جست‌وجو در سایت', 'البحث في الموقع', 'Поиск по сайту'],
+            'keyword' => ['Enter a keyword', 'عبارت جست‌وجو', 'أدخل كلمة البحث', 'Введите запрос'],
+            'results' => ['Results for', 'نتایج برای', 'نتائج البحث عن', 'Результаты по запросу'],
+            'none' => ['No matches. Try another keyword.', 'نتیجه‌ای پیدا نشد. عبارت دیگری را امتحان کنید.', 'لا توجد نتائج. جرّب كلمة أخرى.', 'Ничего не найдено. Попробуйте другой запрос.'],
+            'archive' => ['Posts', 'نوشته‌ها', 'المقالات', 'Публикации'],
+            'latest' => ['Latest posts', 'تازه‌ترین نوشته‌ها', 'أحدث المقالات', 'Новые публикации'],
+            'empty' => ['No posts have been published yet.', 'هنوز نوشته‌ای منتشر نشده است.', 'لا توجد مقالات منشورة بعد.', 'Публикаций пока нет.'],
+            'pagination' => ['Post navigation', 'صفحه‌بندی نوشته‌ها', 'تصفّح المقالات', 'Навигация по публикациям'],
+            'prev' => ['Previous', 'قبلی', 'السابق', 'Назад'],
+            'next' => ['Next', 'بعدی', 'التالي', 'Далее'],
+            'read' => ['Read more', 'ادامهٔ مطلب', 'اقرأ المزيد', 'Читать дальше'],
+            'page' => ['Page', 'برگه', 'صفحة', 'Страница'],
+            'post' => ['Post', 'نوشته', 'مقالة', 'Публикация'],
+            'product' => ['Product', 'محصول', 'منتج', 'Товар'],
+            'course' => ['Course', 'دوره', 'دورة', 'Курс'],
+            'tag' => ['Tag', 'برچسب', 'وسم', 'Метка'],
+            'category' => ['Category', 'دسته‌بندی', 'تصنيف', 'Рубрика'],
+            'minutes' => ['%d min read', '%d دقیقه مطالعه', 'وقت القراءة بالدقائق %d', 'Время чтения в минутах — %d'],
+            'error' => ['Page not found', 'صفحه پیدا نشد', 'الصفحة غير موجودة', 'Страница не найдена'],
+            'missing' => ['This page is unavailable. Try searching or return home.', 'این صفحه در دسترس نیست. جست‌وجو کنید یا به خانه برگردید.', 'هذه الصفحة غير متاحة. جرّب البحث أو ارجع إلى الرئيسية.', 'Страница недоступна. Воспользуйтесь поиском или вернитесь на главную.'],
+            'password' => ['Enter the password to read this page.', 'برای خواندن این صفحه رمز عبور را وارد کنید.', 'أدخل كلمة المرور لقراءة هذه الصفحة.', 'Введите пароль для просмотра страницы.'],
+            'incorrect' => ['Incorrect password.', 'رمز عبور درست نیست.', 'كلمة المرور غير صحيحة.', 'Неверный пароль.'],
+            'unlock' => ['View page', 'نمایش صفحه', 'عرض الصفحة', 'Открыть страницу'],
+        ]);
+    }
+
+    /** Navigation and controls for bundled commerce and learning modules. */
+    public static function catalogLabels(string $locale): array
+    {
+        $index = ['en' => 0, 'fa' => 1, 'ar' => 2, 'ru' => 3][$locale] ?? 0;
+        return array_map(static fn(array $row): string => $row[$index], [
+            'shop' => ['Shop', 'فروشگاه', 'المتجر', 'Магазин'],
+            'products' => ['Products', 'محصولات', 'المنتجات', 'Товары'],
+            'noProducts' => ['There are no products yet.', 'هنوز محصولی برای نمایش وجود ندارد.', 'لا توجد منتجات بعد.', 'Пока нет товаров.'],
+            'order' => ['Place order', 'ثبت سفارش', 'تأكيد الطلب', 'Оформить заказ'],
+            'placed' => ['Order received', 'سفارش شما ثبت شد', 'تم استلام طلبك', 'Заказ принят'],
+            'reference' => ['Order number', 'شمارهٔ سفارش', 'رقم الطلب', 'Номер заказа'],
+            'total' => ['Order total', 'مبلغ نهایی', 'الإجمالي', 'Итого'],
+            'pay' => ['Continue to payment', 'ادامهٔ پرداخت', 'متابعة الدفع', 'Перейти к оплате'],
+            'qty' => ['Quantity', 'تعداد', 'الكمية', 'Количество'],
+            'name' => ['Full name', 'نام و نام خانوادگی', 'الاسم الكامل', 'Имя и фамилия'],
+            'email' => ['Email', 'ایمیل', 'البريد الإلكتروني', 'Электронная почта'],
+            'phone' => ['Phone', 'شماره تماس', 'الهاتف', 'Телефон'],
+            'address' => ['Delivery address', 'نشانی تحویل', 'عنوان التوصيل', 'Адрес доставки'],
+            'coupon' => ['Discount code (optional)', 'کد تخفیف (اختیاری)', 'رمز الخصم (اختياري)', 'Промокод (необязательно)'],
+            'soldOut' => ['Out of stock', 'ناموجود', 'غير متاح', 'Нет в наличии'],
+            'digital' => ['Digital product', 'محصول دیجیتال', 'منتج رقمي', 'Цифровой товар'],
+            'inStock' => ['In stock', 'موجود در انبار', 'متوفر', 'В наличии'],
+            'details' => ['Product details', 'مشاهدهٔ محصول', 'تفاصيل المنتج', 'Подробнее о товаре'],
+            'academy' => ['Academy', 'آموزشگاه', 'الأكاديمية', 'Академия'],
+            'courses' => ['Courses', 'دوره‌ها', 'الدورات', 'Курсы'],
+            'noCourses' => ['No courses have been published yet.', 'هنوز دوره‌ای منتشر نشده است.', 'لم يتم نشر أي دورات بعد.', 'Пока нет опубликованных курсов.'],
+            'instructor' => ['Instructor', 'مدرس', 'المدرّس', 'Преподаватель'],
+            'hours' => ['h', 'ساعت', 'ساعة', 'ч'],
+            'minutes' => ['min', 'دقیقه', 'دقيقة', 'мин'],
+            'outline' => ['Course outline', 'سرفصل‌های دوره', 'محتوى الدورة', 'Программа курса'],
+            'noLessons' => ['No lessons have been added yet.', 'هنوز درسی اضافه نشده است.', 'لم تتم إضافة دروس بعد.', 'Уроки пока не добавлены.'],
+            'preview' => ['Free preview', 'پیش‌نمایش رایگان', 'معاينة مجانية', 'Бесплатный просмотр'],
+            'members' => ['This lesson is for enrolled students.', 'این درس ویژهٔ دانشجویان ثبت‌نام‌شده است.', 'هذا الدرس للطلاب المسجّلين فقط.', 'Урок доступен участникам курса.'],
+            'enroll' => ['Enroll in course', 'ثبت‌نام در دوره', 'التسجيل في الدورة', 'Записаться на курс'],
+            'free' => ['Free', 'رایگان', 'مجاني', 'Бесплатно'],
+        ]);
+    }
+
+    /** Keep fractional prices in public views without adding cents to whole amounts. */
+    public static function amount(float $price): string
+    {
+        return number_format($price, floor($price) === $price ? 0 : 2);
+    }
+
     public static function text(string $locale): array
     {
         $all = [

@@ -39,6 +39,19 @@ final class View
                 else{foreach($viewDb->query('SELECT setting_key,setting_value FROM cms_settings')->fetchAll() as $row)$settings[$row['setting_key']]=$row['setting_value'];}
             }catch(\Throwable){}
             $data+=['settings'=>$settings,'profile'=>$settings['site_profile']??'corporate','siteName'=>$settings['site_name']??'VazinCMS'];
+            $publicLabels=SiteLocale::labels((string)($data['locale']??'en'));
+            if ($name === 'not-found') $data['meta']['title'] = $publicLabels['error'];
+            if (in_array($name, ['shop', 'product-single', 'courses', 'course-single'], true)) {
+                $language = (string)($data['locale'] ?? 'en');
+                $catalog = SiteLocale::catalogLabels($language);
+                $localeQuery = '?ui_lang=' . rawurlencode($language);
+                $section = in_array($name, ['shop', 'product-single'], true) ? $catalog['shop'] : $catalog['academy'];
+                $itemTitle = $data['product']['title'] ?? $data['course']['title'] ?? '';
+                $data['meta']['title'] = ($itemTitle !== '' ? $itemTitle . ' | ' : '') . $section;
+                if ($scopedView && empty($data['menu'])) {
+                    $data['menu'] = (new SiteScopedContentRepository($viewDb, SiteContext::id()))->menuItems($language);
+                }
+            }
             $widgetAreas = [];
             $widgetSidebar = match ($name) {
                 'shop', 'product-single' => 'shop_sidebar',
@@ -68,7 +81,7 @@ final class View
                     if($headerLayout!==null)$canvasHeaderHtml=SiteCanvasRenderer::renderShell($headerLayout,'header',$data);
                     if($footerLayout!==null)$canvasFooterHtml=SiteCanvasRenderer::renderShell($footerLayout,'footer',$data);
                 }
-                if(($name==='cms-page'&&!empty($data['page']))||$name==='cms-archive'){
+                if(($name==='cms-page'&&!empty($data['page'])&&empty($data['passwordRequired']))||$name==='cms-archive'){
                     $canvasKind=$name==='cms-page'?'page':'archive';
                     $canvasKey=$siteTemplate['template_key']??'corporate';
                     $pageId=$canvasKind==='page'?(int)($data['page']['id']??0):null;

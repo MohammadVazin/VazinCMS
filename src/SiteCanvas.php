@@ -270,8 +270,9 @@ final class SiteCanvas
         $p=['l'=>$locale];
         if($this->scoped){$where.=' AND site_id=:s';$p['s']=$this->siteId;}
         if(in_array('trash_status',$this->columns('cms_pages'),true))$where.=" AND trash_status='active'";
-        $q=$this->pdo->prepare('SELECT COUNT(*) FROM cms_pages WHERE '.$where);$q->execute($p);$count=(int)$q->fetchColumn();$q->closeCursor();
-        $q=$this->pdo->prepare('SELECT id,slug,locale,title,body FROM cms_pages WHERE '.$where.' ORDER BY id DESC LIMIT 12 OFFSET '.(($page-1)*12));
+        $where.=' AND '.PostMetaService::publicListing($this->pdo,$this->siteId,$p);
+        $q=$this->pdo->prepare('SELECT COUNT(*) FROM cms_pages p WHERE '.$where);$q->execute($p);$count=(int)$q->fetchColumn();$q->closeCursor();
+        $q=$this->pdo->prepare('SELECT id,slug,locale,title,body FROM cms_pages p WHERE '.$where.' ORDER BY id DESC LIMIT 12 OFFSET '.(($page-1)*12));
         $q->execute($p);$rows=$q->fetchAll(PDO::FETCH_ASSOC);$q->closeCursor();
         return ['items'=>$rows,'total'=>$count,'page'=>$page,'pages'=>max(1,(int)ceil($count/12)),'locale'=>$locale];
     }

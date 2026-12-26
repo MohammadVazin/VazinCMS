@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/SiteUniqueKeys.php';
+require dirname(__DIR__) . '/src/PostMetaService.php';
 require dirname(__DIR__) . '/src/SiteScopedContentRepository.php';
 use VazinCMS\SiteScopedContentRepository;
 
@@ -28,6 +29,7 @@ CREATE TABLE cms_site_memberships(site_id INTEGER,user_id INTEGER,site_role TEXT
 CREATE TABLE cms_pages(
   id INTEGER PRIMARY KEY AUTOINCREMENT,site_id INTEGER NOT NULL REFERENCES cms_sites(id),
   slug TEXT NOT NULL,locale TEXT,title TEXT,body TEXT,status TEXT,is_home INTEGER,
+  content_type TEXT DEFAULT 'page', published_at TEXT,
   trash_status TEXT NOT NULL DEFAULT 'active',author_id INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT DEFAULT CURRENT_TIMESTAMP,trashed_at TEXT,trashed_by INTEGER,
   UNIQUE(slug,locale)
@@ -105,6 +107,28 @@ $db->prepare("INSERT INTO cms_search_index(site_id,page_id,locale,content_type,t
 $assert(count($a->search('unique match b'))===0,'B search result leaked to A');
 $assert(count($b->search('unique match a'))===0,'A search result leaked to B');
 $assert(count($b->search('unique match b'))===1,'B search result missing');
+$hit=$a->search('unique match a','fa')[0]??[];
+$assert(($hit['slug']??'')==='site-a-only' && ($hit['title']??'')==='A updated',
+    'search result does not link to the current public page');
+$assert(($a->publicPage($hit['locale'],$hit['slug'])['id']??null)===$hit['page_id'],
+    'search result does not resolve in its own locale');
+$db->prepare("UPDATE cms_search_index SET locale='en' WHERE page_id=?")->execute([$ownPage]);
+$assert($a->search('unique match a')===[],'outdated search locale links to the wrong page');
+$db->prepare("UPDATE cms_search_index SET locale='fa' WHERE page_id=?")->execute([$ownPage]);
+
+$db->exec("UPDATE cms_pages SET content_type='post'");
+$assert($a->latestPosts('fa') === [['slug'=>'site-a-only','title'=>'A updated']], 'post links must exclude drafts, foreign pages and bodies');
+$assert($a->latestPosts('en') === [], 'locale mismatch in latest posts');
+$db->prepare("UPDATE cms_pages SET published_at='2999-01-01 00:00:00' WHERE id=?")->execute([$ownPage]);
+$assert($a->latestPosts('fa') === [] && $a->search('unique match a') === [], 'scheduled item listed');
+$db->prepare("UPDATE cms_pages SET published_at=NULL WHERE id=?")->execute([$ownPage]);
+foreach ([['editorial_state'=>'private'],['editorial_state'=>'published','post_password'=>'fixture']] as $state) {
+    \VazinCMS\PostMetaService::save($db,1,$ownPage,$state);
+    $assert($a->latestPosts('fa') === [] && $a->search('unique match a') === [], 'restricted content listed');
+    $assert(count($b->latestPosts('fa')) === 1,'restriction crossed tenants');
+}
+$db->prepare("DELETE FROM cms_post_meta WHERE site_id=1 AND page_id=?")->execute([$ownPage]);
+$assert(count($a->latestPosts('fa')) === 1, 'published article missing after removing restriction');
 
 $a->saveRedirect(1,'/a-redirect','/a',301);
 $b->saveRedirect(2,'/b-redirect','/b',302);
@@ -124,6 +148,7 @@ $assert((int)$db->query("SELECT COUNT(*) FROM cms_redirects")->fetchColumn()===2
 $a->trashPage(1,$ownPage);
 $assert($a->publicPage('fa','site-a-only')===null,'trashed page remains public');
 $assert(count($a->search('unique match a'))===0,'trashed page remains searchable');
+$assert($a->latestPosts('fa')===[],'trashed page listed on homepage');
 
 $legacy=new PDO('sqlite::memory:');
 $legacy->exec('CREATE TABLE cms_pages(id INTEGER PRIMARY KEY)');

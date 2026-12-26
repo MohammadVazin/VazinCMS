@@ -22,6 +22,27 @@ final class BlockEditor
         return self::TYPES;
     }
 
+    /** Pages and the homepage must render an authored block document identically. */
+    public static function renderPageBody(array $page, string $locale): string
+    {
+        $imported = ($page['source_provider'] ?? '') === 'wordpress';
+        $json = trim((string)($page['block_document'] ?? ''));
+        if ($json !== '') {
+            try {
+                $doc = self::decode($json);
+                $noFallback = trim((string)($page['body'] ?? '')) === '';
+                if (self::hasStructuredBlocks($doc) || (($imported || $noFallback) && $doc['blocks'] !== [])) {
+                    return self::render($doc);
+                }
+            } catch (\Throwable) {
+                // Older or incomplete documents still have an escaped text fallback.
+            }
+        }
+        $plain = nl2br(Security::e((string)($page['body'] ?? '')));
+        return !$imported && class_exists(ShortcodeRegistry::class)
+            ? ShortcodeRegistry::process($plain, $locale) : $plain;
+    }
+
     public static function hasStructuredBlocks(array $doc): bool
     {
         foreach ($doc['blocks'] ?? [] as $block) {

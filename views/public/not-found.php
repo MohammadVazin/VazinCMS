@@ -1,1 +1,10 @@
-<section class="not-found"><span>404</span><h1>صفحه پیدا نشد</h1><p>این محتوا وجود ندارد یا هنوز منتشر نشده است.</p><a class="primary" href="/<?=$locale?>">بازگشت به خانه</a></section>
+<?php use VazinCMS\Security; ?>
+<section class="not-found">
+  <bdi dir="ltr">404</bdi>
+  <h1><?= Security::e($publicLabels['error']) ?></h1>
+  <p><?= Security::e($publicLabels['missing']) ?></p>
+  <div class="hero-actions">
+    <a class="primary" href="/<?= Security::e($locale) ?>"><?= Security::e($publicLabels['home']) ?></a>
+    <a class="secondary" href="/<?= Security::e($locale) ?>/search"><?= Security::e($publicLabels['search']) ?></a>
+  </div>
+</section>

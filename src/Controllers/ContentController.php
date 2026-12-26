@@ -471,11 +471,11 @@ final class ContentController
         if ($scoped) {
             $page = $repo->homePage($locale);
         } else {
-            $s = $pdo->prepare("SELECT * FROM cms_pages WHERE locale=:locale AND status='published' AND is_home=1 LIMIT 1");
+            $s = $pdo->prepare("SELECT * FROM cms_pages WHERE locale=:locale AND status='published' AND trash_status='active' AND is_home=1 LIMIT 1");
             $s->execute(['locale' => $locale]);
             $page = $s->fetch();
             if (!$page) {
-                $s = $pdo->prepare("SELECT * FROM cms_pages WHERE locale=:locale AND status='published' AND content_type='page' ORDER BY id LIMIT 1");
+                $s = $pdo->prepare("SELECT * FROM cms_pages WHERE locale=:locale AND status='published' AND trash_status='active' AND content_type='page' ORDER BY id LIMIT 1");
                 $s->execute(['locale' => $locale]);
                 $page = $s->fetch();
             }
@@ -483,8 +483,41 @@ final class ContentController
         $siteName = trim((string)($settings['site_name'] ?? ''));
         if ($siteName === '') $siteName = (string)($_SERVER['HTTP_HOST'] ?? 'Website');
         $profile = (string)($settings['site_profile'] ?? 'corporate');
+        $homeMeta = $page ? PostMetaService::get($pdo, SiteContext::id(), (int)$page['id']) : [];
+        if ($page && !$this->isReleased($page, $homeMeta)) $page = null;
+        if ($page && !empty($homeMeta['has_password'])) {
+            $this->page($locale, (string)$page['slug']);
+            return;
+        }
         $view = (string)ExtensionRuntime::filter('site.home_view', 'site-home', ['profile' => $profile, 'locale' => $locale]);
-        View::renderPublic($view, ['locale' => $locale, 'page' => $page, 'settings' => $settings, 'profile' => $profile, 'meta' => $this->pageMeta($page), 'menu' => $this->menu($locale), 'siteName' => $siteName]);
+        $latestPosts = [];
+        $shopPreview = [];
+        $editorialHome = false;
+        if ($view === 'site-home') {
+            if ($repo) $latestPosts = $repo->latestPosts($locale);
+            try {
+                $activeTheme = \VazinCMS\ExtensionManager::activeTheme();
+                $editorialHome = ($activeTheme['extension_key'] ?? '') === 'vazin-editorial';
+                if (($activeTheme['extension_key'] ?? '') === 'vazin-storefront'
+                    && \VazinCMS\ExtensionManager::isActive('module', 'vazin-commerce')) {
+                    $shop = new ModuleDatabase($pdo, 'vazin-commerce', SiteContext::id());
+                    foreach ($shop->where('products', ['status' => 'active'], 'id DESC', 3) as $product) {
+                        if (!preg_match('/\A[a-z0-9][a-z0-9-]{0,160}\z/', (string)$product['slug'])) continue;
+                        $shopPreview[] = array_intersect_key($product, array_flip([
+                            'slug', 'title', 'image_url', 'price', 'currency', 'is_digital', 'stock',
+                        ]));
+                    }
+                }
+            } catch (\Throwable) {
+                // A store may be active before its first catalog has been initialized.
+                $shopPreview = [];
+            }
+        }
+        View::renderPublic($view, [
+            'locale' => $locale, 'page' => $page, 'settings' => $settings, 'profile' => $profile,
+            'latestPosts' => $latestPosts, 'shopPreview' => $shopPreview, 'editorialHome' => $editorialHome,
+            'meta' => $this->pageMeta($page), 'menu' => $this->menu($locale), 'siteName' => $siteName,
+        ]);
     }
 
     public function page(string $locale, string $slug): void
@@ -498,28 +531,42 @@ final class ContentController
             $s->execute(['locale' => $locale, 'slug' => $slug]);
             $page = $s->fetch();
         }
-        if (!$page) {
+        $postMeta = $page ? PostMetaService::get($pdo, $siteId, (int)$page['id']) : [];
+        if (!$page || !$this->isReleased($page, $postMeta)) {
             http_response_code(404);
-            View::renderPublic('cms-page', ['locale' => $locale, 'page' => null, 'meta' => $this->pageMeta(null), 'menu' => $this->menu($locale), 'siteName' => $this->setting('site_name', 'VazinCMS')]);
+            View::renderPublic('not-found', ['locale' => $locale, 'page' => null, 'meta' => $this->pageMeta(null), 'menu' => $this->menu($locale), 'siteName' => $this->setting('site_name', 'VazinCMS')]);
             return;
         }
 
         $pageId = (int)$page['id'];
         $passwordRequired = false;
         $passwordError = null;
-        $postMeta = PostMetaService::get($pdo, $siteId, $pageId);
         if (!empty($postMeta['has_password'])) {
+            header('Cache-Control: private, no-store');
             $unlockedKey = 'unlocked_page_' . $siteId . '_' . $pageId;
-            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['post_password'])) {
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && is_string($_POST['post_password'] ?? null)) {
                 if (PostMetaService::verifyPassword($pdo, $siteId, $pageId, (string)$_POST['post_password'])) {
                     $_SESSION[$unlockedKey] = true;
                 } else {
-                    $passwordError = 'رمز عبور واردشده صحیح نیست.';
+                    $passwordError = \VazinCMS\SiteLocale::labels($locale)['incorrect'];
                 }
             }
             if (empty($_SESSION[$unlockedKey])) {
                 $passwordRequired = true;
             }
+        }
+
+        if ($passwordRequired) {
+            // Pass only the title to all theme, metadata and custom layout renderers.
+            $lockedTitle = (string)$page['title'];
+            View::renderPublic('cms-page', [
+                'locale' => $locale, 'page' => ['title' => $lockedTitle],
+                'passwordRequired' => true, 'passwordError' => $passwordError,
+                'meta' => ['title' => $lockedTitle, 'description' => ''],
+                'menu' => $this->menu($locale),
+                'siteName' => $this->setting('site_name', 'VazinCMS'),
+            ]);
+            return;
         }
 
         $pageTerms = TaxonomyService::objectTerms($pdo, $siteId, 'page', $pageId);
@@ -548,34 +595,44 @@ final class ContentController
     {
         $pdo = Database::connection();
         $siteId = SiteContext::id();
-        $query = trim((string)($_GET['q'] ?? ''));
+        $query = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+        $labels = \VazinCMS\SiteLocale::labels($locale);
         $results = [];
         if ($query !== '') {
+            $lowerQuery = mb_strtolower($query);
             foreach (SearchIndex::search($pdo, $query, $locale) as $item) {
+                if (!preg_match('/\A[a-z0-9][a-z0-9-]{0,188}\z/', (string)($item['slug'] ?? ''))) continue;
                 $results[] = [
-                    'kind_label' => ($item['content_type'] ?? 'page') === 'post' ? 'نوشته' : 'صفحه',
+                    'kind_label' => $labels[($item['content_type'] ?? 'page') === 'post' ? 'post' : 'page'],
                     'title' => (string)($item['title'] ?? ''),
                     'url' => '/' . $locale . '/page/' . ($item['slug'] ?? ''),
                     'excerpt' => (string)($item['snippet'] ?? $item['excerpt'] ?? ''),
                 ];
             }
-            // Also search active shop products and LMS courses
-            try {
-                $shopDb = new ModuleDatabase($pdo, 'vazin-commerce', $siteId);
-                foreach ($shopDb->where('products', ['status' => 'active'], 'id DESC', 30) as $prod) {
-                    if (str_contains(mb_strtolower($prod['title'] . ' ' . $prod['summary']), mb_strtolower($query))) {
-                        $results[] = ['kind_label' => 'محصول فروشگاه', 'title' => (string)$prod['title'], 'url' => '/shop/' . $prod['slug'], 'excerpt' => mb_substr((string)$prod['summary'], 0, 140)];
+            // Omit links to disabled modules, unpublished rows or non-routable slugs.
+            foreach ([
+                ['vazin-commerce', 'products', 'active', 'shop', 'product'],
+                ['vazin-lms', 'courses', 'published', 'courses', 'course'],
+            ] as [$key, $table, $state, $base, $kind]) {
+                try {
+                    if (!\VazinCMS\ExtensionManager::isActive('module', $key)) continue;
+                    $db = new ModuleDatabase($pdo, $key, $siteId);
+                    foreach ($db->where($table, ['status' => $state], 'id DESC', 30) as $item) {
+                        if (!preg_match('/\A[a-z0-9][a-z0-9-]{0,160}\z/', (string)$item['slug'])) continue;
+                        $text = mb_strtolower($item['title'] . ' ' . $item['summary']);
+                        if (!str_contains($text, $lowerQuery)) continue;
+                        $results[] = [
+                            'kind_label' => $labels[$kind],
+                            'title' => (string)$item['title'],
+                            'url' => '/' . $base . '/' . $item['slug'] . '?ui_lang=' . rawurlencode($locale),
+                            'excerpt' => mb_substr((string)$item['summary'], 0, 140),
+                        ];
                     }
+                } catch (\Throwable) {
+                    // Optional module storage may not exist on a new installation.
+                    continue;
                 }
-            } catch (\Throwable) {}
-            try {
-                $lmsDb = new ModuleDatabase($pdo, 'vazin-lms', $siteId);
-                foreach ($lmsDb->where('courses', ['status' => 'published'], 'id DESC', 30) as $crs) {
-                    if (str_contains(mb_strtolower($crs['title'] . ' ' . $crs['summary']), mb_strtolower($query))) {
-                        $results[] = ['kind_label' => 'دوره آموزشی', 'title' => (string)$crs['title'], 'url' => '/courses/' . $crs['slug'], 'excerpt' => mb_substr((string)$crs['summary'], 0, 140)];
-                    }
-                }
-            } catch (\Throwable) {}
+            }
         }
         $siteName = $this->setting('site_name', 'VazinCMS');
         View::renderPublic('search', [
@@ -584,7 +641,7 @@ final class ContentController
             'results' => $results,
             'siteName' => $siteName,
             'menu' => $this->menu($locale),
-            'meta' => ['title' => 'جست‌وجو: ' . $query . ' | ' . $siteName, 'robots' => 'noindex,follow'],
+            'meta' => ['title' => $labels['search'] . ' ' . $query . ' | ' . $siteName, 'robots' => 'noindex,follow'],
         ]);
     }
 
@@ -593,12 +650,16 @@ final class ContentController
         $raw = $_GET['p'] ?? '1';
         if (!is_string($raw) || !ctype_digit($raw) || (int)$raw < 1 || (int)$raw > 10000) {
             http_response_code(400);
-            View::renderPublic('not-found', ['locale' => $locale]);
+            View::renderPublic('not-found', ['locale' => $locale, 'menu' => $this->menu($locale)]);
             return;
         }
         $archive = (new \VazinCMS\SiteCanvas(Database::connection(), SiteContext::id()))->archive($locale, (int)$raw);
-        if ((int)$raw > $archive['pages']) http_response_code(404);
-        $archiveTitle = 'آرشیو نوشته‌ها';
+        if ((int)$raw > $archive['pages']) {
+            http_response_code(404);
+            View::renderPublic('not-found', ['locale' => $locale, 'menu' => $this->menu($locale)]);
+            return;
+        }
+        $archiveTitle = \VazinCMS\SiteLocale::labels($locale)['archive'];
         View::renderPublic('cms-archive', ['locale' => $locale, 'archive' => $archive, 'archiveTitle' => $archiveTitle, 'menu' => $this->menu($locale), 'siteName' => $this->setting('site_name', 'VazinCMS'), 'meta' => ['title' => $archiveTitle, 'description' => '']]);
     }
 
@@ -609,7 +670,7 @@ final class ContentController
         $module = $s->fetch();
         if (!$module) {
             http_response_code(404);
-            View::renderPublic('not-found', ['locale' => $locale]);
+            View::renderPublic('not-found', ['locale' => $locale, 'menu' => $this->menu($locale)]);
             return;
         }
         View::renderPublic('module', ['locale' => $locale, 'module' => $module, 'menu' => $this->menu($locale), 'siteName' => $this->setting('site_name', 'VazinCMS')]);
@@ -658,6 +719,19 @@ final class ContentController
         $map = [];
         foreach ($pdo->query('SELECT setting_key,setting_value FROM cms_settings')->fetchAll() as $row) $map[$row['setting_key']] = $row['setting_value'];
         return $map;
+    }
+
+    private function isReleased(array $page, array $metadata): bool
+    {
+        $state = (string)($metadata['editorial_state'] ?? '');
+        if ($state !== '' && $state !== 'published') return false;
+        $date = trim((string)($page['published_at'] ?? ''));
+        if ($date === '') return true;
+        try {
+            return new \DateTimeImmutable($date, new \DateTimeZone('UTC')) <= new \DateTimeImmutable('now');
+        } catch (\Exception) {
+            return false;
+        }
     }
 
     private function pageMeta(array|false|null $page): array

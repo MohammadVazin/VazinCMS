@@ -107,8 +107,11 @@ final class ShortcodeRegistry
 
         self::register('search_box', static function (array $attrs): string {
             $locale = preg_replace('/[^a-z]/', '', (string) ($attrs['_locale'] ?? 'fa')) ?: 'fa';
-            $ph = Security::e((string) ($attrs['placeholder'] ?? 'جست‌وجو در مطالب، محصولات و دوره‌ها…'));
-            return '<form class="vz-inline-search" method="get" action="/' . $locale . '/search"><input type="search" name="q" placeholder="' . $ph . '" required><button type="submit">جست‌وجو</button></form>';
+            $labels = SiteLocale::labels($locale);
+            $ph = Security::e((string)($attrs['placeholder'] ?? $labels['keyword']));
+            return '<form class="vz-inline-search vz-search-form" method="get" action="/' . $locale .
+                '/search"><input type="search" name="q" dir="auto" aria-label="' . Security::e($labels['keyword']) .
+                '" placeholder="' . $ph . '" required><button type="submit">' . Security::e($labels['search']) . '</button></form>';
         });
 
         self::register('recent_posts', static function (array $attrs): string {
@@ -118,9 +121,7 @@ final class ShortcodeRegistry
             $locale = preg_replace('/[^a-z]/', '', (string) ($attrs['locale'] ?? $attrs['_locale'] ?? 'fa')) ?: 'fa';
             $limit = max(1, min(12, (int) ($attrs['count'] ?? 4)));
             $pdo = Database::connection();
-            $stmt = $pdo->prepare("SELECT slug, title, meta_description, published_at FROM cms_pages WHERE locale = :locale AND content_type = 'post' AND status = 'published' AND trash_status = 'active' ORDER BY id DESC LIMIT " . $limit);
-            $stmt->execute(['locale' => $locale]);
-            $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+            $rows = FeedService::recentPosts($pdo, SiteContext::id(), $locale, $limit);
             if ($rows === []) {
                 return '';
             }

@@ -255,11 +255,22 @@ final class SiteScopedAdminContentController
         if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
             Security::verifyCsrf();
             try{
-                if(($_POST['action']??'')==='delete'){
-                    $storage->delete((int)$user['id'],(int)($_POST['id']??0));
-                }else{
-                    $storage->upload((int)$user['id'],(array)($_FILES['media']??[]),
-                        (string)($_POST['alt_text']??''));
+                $action = $_POST['action'] ?? 'upload';
+                $actor = (int)$user['id'];
+                if ($action === 'upload') {
+                    $storage->upload($actor, (array)($_FILES['media'] ?? []),
+                        is_string($_POST['alt_text'] ?? null) ? $_POST['alt_text'] : '');
+                } elseif ($action === 'update_alt' || $action === 'delete') {
+                    $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+                    if ($id === false) throw new RuntimeException('tenant_content_unavailable');
+                    if ($action === 'delete') {
+                        $storage->delete($actor, $id);
+                    } else {
+                        if (!is_string($_POST['alt_text'] ?? null)) throw new RuntimeException('tenant_media_alt_invalid');
+                        $writer->updateMediaAlt($actor, $id, $_POST['alt_text']);
+                    }
+                } else {
+                    throw new RuntimeException('tenant_media_action_invalid');
                 }
                 CacheStore::invalidateTag('media');
                 Audit::log('cms.media_changed','رسانه سایت تغییر کرد',(int)$user['id'],
