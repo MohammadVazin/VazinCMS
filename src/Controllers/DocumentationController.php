@@ -3,40 +3,33 @@ declare(strict_types=1);
 
 namespace VazinCMS\Controllers;
 
-use VazinCMS\Security;
 use VazinCMS\Version;
 
 final class DocumentationController
 {
+    /** Local documentation stays attached to the installed release, including offline. */
     public function page(string $section = 'docs'): void
     {
-        $allowed = [
-            'docs',
-            'download',
-            'developers',
-            'extensions',
-            'themes',
-            'changelog',
+        $fa = ($_GET['lang'] ?? 'en') === 'fa';
+        $documents = [
+            'docs' => $fa ? 'docs/INSTALL-FA.md' : 'docs/INSTALL.md',
+            'download' => $fa ? 'docs/INSTALL-FA.md' : 'docs/INSTALL.md',
+            'developers' => $fa ? 'docs/UPGRADE-ROLLBACK-FA.md' : 'docs/UPGRADE-ROLLBACK.md',
+            'extensions' => $fa ? 'docs/EXTENSIONS-FA.md' : 'docs/OWNER-TOOLS.md',
+            'themes' => $fa ? 'docs/EXTENSIONS-FA.md' : 'docs/OWNER-TOOLS.md',
+            'changelog' => 'CHANGELOG.md',
         ];
-
-        if (!in_array($section, $allowed, true)) {
+        if (!isset($documents[$section])) {
             http_response_code(404);
             return;
         }
-
+        $installed = true;
+        $version = Version::current();
         $root = dirname(__DIR__, 2);
-
-        $data = [
-            'section' => $section,
-            'version' => Version::current(),
-            'title' => $this->title($section),
-            'install' => $this->safeRead($root . '/docs/INSTALL-FA.md'),
-            'extensions' => $this->safeRead($root . '/docs/EXTENSIONS-FA.md'),
-            'upgrade' => $this->safeRead($root . '/docs/UPGRADE-ROLLBACK-FA.md'),
-            'changelog' => $this->safeRead($root . '/CHANGELOG.md'),
-        ];
-
-        $this->render($root, $data);
+        $localDocument = $root . '/' . $documents[$section];
+        $document = is_file($localDocument) ? (string) file_get_contents($localDocument) : '';
+        $documentFa = $fa && $section !== 'changelog';
+        require $root . '/docs/portal/page.php';
     }
 
     public function openApi(): void
@@ -44,33 +37,5 @@ final class DocumentationController
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: public, max-age=300');
         readfile(dirname(__DIR__, 2) . '/public/openapi-v3.json');
-    }
-
-    private function title(string $section): string
-    {
-        return match ($section) {
-            'download' => 'Download VazinCMS',
-            'developers' => 'VazinCMS Developer Center',
-            'extensions' => 'VazinCMS Extensions',
-            'themes' => 'VazinCMS Themes',
-            'changelog' => 'VazinCMS Changelog',
-            default => 'VazinCMS Documentation',
-        };
-    }
-
-    private function safeRead(string $file): string
-    {
-        if (!is_file($file)) {
-            return '';
-        }
-
-        $content = file_get_contents($file);
-        return is_string($content) ? $content : '';
-    }
-
-    private function render(string $root, array $data): void
-    {
-        extract($data, EXTR_SKIP);
-        require $root . '/views/public/documentation.php';
     }
 }

@@ -1,0 +1,140 @@
+# Include inside the portal HTTPS server block in place of its matching
+# locations. Keep all other CMS routes and inherited security headers.
+# For local testing, replace every /var/lib/vazincms-portal/current below
+# with the absolute path to the test fixture's current symlink.
+# Keep the enclosing state directory outside all website roots.
+#
+# Rewrite trailing slashes within the same location to serve the HTML files.
+# Require revalidation even when a new release has the same size and mtime.
+# Using expires preserves security headers inherited from the server block.
+
+location = /download { return 302 "/#download"; }
+location = /download/ { return 302 "/#download"; }
+location = /index.html { return 302 /; }
+location = /about/fa { return 302 /about/fa/; }
+location = /about/fa/index.html { return 302 /about/fa/; }
+
+location = / {
+    root /var/lib/vazincms-portal/current;
+    rewrite ^ /index.html break;
+    types { }
+    default_type text/html;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /about/fa/ {
+    root /var/lib/vazincms-portal/current;
+    rewrite ^ /about/fa/index.html break;
+    types { }
+    default_type text/html;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+# Match only the reviewed guide routes and asset filenames.
+location ~ ^/((?:about/fa/)?(?:docs|themes|extensions|developers|changelog))/$ {
+    return 308 /$1;
+}
+
+location ~ ^/(?:about/fa/)?(?:docs|themes|extensions|developers|changelog)$ {
+    root /var/lib/vazincms-portal/current;
+    rewrite ^(.*)$ $1.html break;
+    types { }
+    default_type text/html;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location ~ ^/project-assets/(?:hero\.webp|services\.webp|vazin\.svg)$ {
+    root /var/lib/vazincms-portal/current;
+    types { image/webp webp; image/svg+xml svg; }
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /download/VazinCMS.zip {
+    root /var/lib/vazincms-portal/current;
+    types { }
+    default_type application/zip;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /download/VazinCMS.zip.sha256 {
+    root /var/lib/vazincms-portal/current;
+    types { }
+    default_type text/plain;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /project-assets/vazin-ui.css {
+    root /var/lib/vazincms-portal/current;
+    types { }
+    default_type text/css;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /project-assets/portal.css {
+    root /var/lib/vazincms-portal/current;
+    types { }
+    default_type text/css;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /project-assets/navigation.js {
+    root /var/lib/vazincms-portal/current;
+    types { }
+    default_type application/javascript;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /assets/Vazirmatn.woff2 {
+    root /var/lib/vazincms-portal/current;
+    types { }
+    default_type font/woff2;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /assets/OFL-Vazirmatn.txt {
+    root /var/lib/vazincms-portal/current;
+    types { }
+    default_type text/plain;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}

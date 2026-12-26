@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a stable VazinCMS installer every five minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

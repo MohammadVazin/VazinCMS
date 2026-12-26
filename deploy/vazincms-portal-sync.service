@@ -1,0 +1,25 @@
+[Unit]
+Description=Refresh the VazinCMS project pages and verified installer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=vazincms-portal
+Group=vazincms-portal
+WorkingDirectory=/opt/vazincms-portal
+StateDirectory=vazincms-portal
+StateDirectoryMode=0755
+UMask=0022
+ExecStart=/usr/bin/php /opt/vazincms-portal/scripts/sync-project-portal.php /var/lib/vazincms-portal
+TimeoutStartSec=2min
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
