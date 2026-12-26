@@ -15,18 +15,25 @@ final class ProjectPortal
         }
         $root = dirname(__DIR__);
         $files = [];
-        foreach (['index.html' => false, 'about/fa/index.html' => true] as $file => $fa) {
-            ob_start();
-            try {
-                require $root . '/docs/portal/page.php';
-                $files[$file] = ob_get_contents();
-            } finally {
-                ob_end_clean();
+        foreach (['' => false, 'about/fa/' => true] as $prefix => $fa) {
+            foreach (['home', 'docs', 'themes', 'extensions', 'developers', 'changelog'] as $section) {
+                $file = $prefix . ($section === 'home' ? 'index' : $section) . '.html';
+                ob_start();
+                try {
+                    require $root . '/docs/portal/page.php';
+                    $files[$file] = ob_get_contents();
+                } finally {
+                    ob_end_clean();
+                }
             }
         }
         foreach ([
-            'project-assets/vazin-ui.css' => 'docs/portal/vazin-ui.css',
-            'project-assets/portal.css' => 'docs/portal/portal.css',
+            'project-assets/vazin-ui.css' => 'public/assets/portal-v1/vazin-ui.css',
+            'project-assets/portal.css' => 'public/assets/portal-v1/portal.css',
+            'project-assets/navigation.js' => 'public/assets/portal-v1/navigation.js',
+            'project-assets/vazin.svg' => 'public/assets/portal-v1/vazin.svg',
+            'project-assets/hero.webp' => 'public/assets/portal-v1/hero.webp',
+            'project-assets/services.webp' => 'public/assets/portal-v1/services.webp',
             'assets/Vazirmatn.woff2' => 'public/assets/Vazirmatn.woff2',
             'assets/OFL-Vazirmatn.txt' => 'public/assets/OFL-Vazirmatn.txt',
         ] as $file => $source) {

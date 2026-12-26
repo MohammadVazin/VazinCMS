@@ -1,5 +1,5 @@
 # Include inside the portal HTTPS server block in place of its matching
-# locations. Keep the existing /download redirect and CMS routes.
+# locations. Keep all other CMS routes and inherited security headers.
 # For local testing, replace every /var/lib/vazincms-portal/current below
 # with the absolute path to the test fixture's current symlink.
 # Keep the enclosing state directory outside all website roots.
@@ -8,6 +8,8 @@
 # Require revalidation even when a new release has the same size and mtime.
 # Using expires preserves security headers inherited from the server block.
 
+location = /download { return 302 "/#download"; }
+location = /download/ { return 302 "/#download"; }
 location = /index.html { return 302 /; }
 location = /about/fa { return 302 /about/fa/; }
 location = /about/fa/index.html { return 302 /about/fa/; }
@@ -30,6 +32,32 @@ location = /about/fa/ {
     types { }
     default_type text/html;
     charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+# Match only the reviewed guide routes and asset filenames.
+location ~ ^/((?:about/fa/)?(?:docs|themes|extensions|developers|changelog))/$ {
+    return 308 /$1;
+}
+
+location ~ ^/(?:about/fa/)?(?:docs|themes|extensions|developers|changelog)$ {
+    root /var/lib/vazincms-portal/current;
+    rewrite ^(.*)$ $1.html break;
+    types { }
+    default_type text/html;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location ~ ^/project-assets/(?:hero\.webp|services\.webp|vazin\.svg)$ {
+    root /var/lib/vazincms-portal/current;
+    types { image/webp webp; image/svg+xml svg; }
     expires -1;
     etag off;
     if_modified_since off;
@@ -72,6 +100,17 @@ location = /project-assets/portal.css {
     root /var/lib/vazincms-portal/current;
     types { }
     default_type text/css;
+    charset utf-8;
+    expires -1;
+    etag off;
+    if_modified_since off;
+    open_file_cache off;
+}
+
+location = /project-assets/navigation.js {
+    root /var/lib/vazincms-portal/current;
+    types { }
+    default_type application/javascript;
     charset utf-8;
     expires -1;
     etag off;

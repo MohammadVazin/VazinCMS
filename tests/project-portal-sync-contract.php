@@ -36,6 +36,19 @@ $verify = static function (string $version) use ($current, $zip, $bytes, $spec, 
     $check(file_get_contents($zip) === $bytes($version), 'served ZIP');
     $check(file_get_contents("$zip.sha256") === $spec($version)['sha256'] . "  VazinCMS.zip\n", 'checksum');
     $check(!is_dir("$current/extracted") && !file_exists("$current/update.zip"), 'no staging files');
+    foreach (['navigation.js', 'hero.webp', 'services.webp', 'vazin.svg', 'portal.css', 'vazin-ui.css'] as $asset) {
+        $check(hash_file('sha256', "$current/project-assets/$asset") ===
+            hash_file('sha256', dirname(__DIR__) . "/public/assets/portal-v1/$asset"), "asset $asset");
+    }
+    foreach (['docs', 'themes', 'extensions', 'developers', 'changelog'] as $section) {
+        foreach (['' => 'en', 'about/fa/' => 'fa'] as $prefix => $language) {
+            $body = file_get_contents("$current/$prefix$section.html");
+            $other = $language === 'en' ? '/about/fa/' : '/';
+            $check(str_contains($body, "VazinCMS $version</bdi>") && str_contains($body, "lang=\"$language\"")
+                && str_contains($body, "href=\"$other$section\"") && !str_contains($body, 'class="local-source"')
+                && !str_contains($body, '?lang='), "public guide $prefix$section");
+        }
+    }
     foreach (['index.html' => 'INSTALL.md', 'about/fa/index.html' => 'INSTALL-FA.md'] as $path => $guide) {
         $html = file_get_contents("$current/$path");
         if ($guide === 'INSTALL-FA.md') {
@@ -113,6 +126,8 @@ try {
     $count = $downloads;
     file_put_contents("$current/about/fa/index.html", 'partial');
     unlink("$current/assets/Vazirmatn.woff2");
+    unlink("$current/project-assets/services.webp");
+    file_put_contents("$current/about/fa/themes.html", "partial");
     $check($sync('19.10.1') === 'Repaired v19.10.1' && $downloads === $count
         && is_file("$current/assets/Vazirmatn.woff2"), 'repair portal without fetching the ZIP again');
     $verify('19.10.1');
