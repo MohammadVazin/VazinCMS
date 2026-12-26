@@ -92,12 +92,16 @@ final class SearchIndex
             }
             return array_slice($items,0,max(1,min(200,$limit)));
         }
-        $where=['(lower(title) LIKE :q OR lower(search_text) LIKE :q)'];
-        $args=['q'=>'%'.mb_strtolower($query).'%'];
-        if ($locale!=='') {$where[]='locale=:locale';$args['locale']=$locale;}
-        if ($type!=='') {$where[]='content_type=:type';$args['type']=$type;}
-        $sql='SELECT page_id,locale,content_type,title FROM cms_search_index WHERE ' .
-            implode(' AND ',$where).' ORDER BY title LIMIT '.max(1,min(200,$limit));
+        $where=["p.status='published'", "p.trash_status='active'",
+            '(lower(p.title) LIKE :title OR lower(i.search_text) LIKE :content)'];
+        $like='%'.mb_strtolower($query).'%';
+        $args=['title'=>$like,'content'=>$like];
+        $where[]=PostMetaService::publicListing($pdo,SiteContext::id(),$args);
+        if ($locale!=='') {$where[]='p.locale=:locale';$args['locale']=$locale;}
+        if ($type!=='') {$where[]='p.content_type=:type';$args['type']=$type;}
+        $sql='SELECT i.page_id,p.locale,p.content_type,p.title,p.slug FROM cms_search_index i ' .
+            'JOIN cms_pages p ON p.id=i.page_id AND p.locale=i.locale WHERE ' .
+            implode(' AND ',$where).' ORDER BY p.title LIMIT '.max(1,min(200,$limit));
         $s=$pdo->prepare($sql);
         $s->execute($args);
         return $s->fetchAll(PDO::FETCH_ASSOC);

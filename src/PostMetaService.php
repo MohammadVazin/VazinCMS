@@ -10,6 +10,21 @@ final class PostMetaService
     /** @var array<int,bool> */
     private static array $initialized = [];
 
+    /**
+     * Apply before ordering or pagination to avoid short pages and inflated counts.
+     * The calling query must use cms_pages p and bind the site even in legacy mode.
+     */
+    public static function publicListing(PDO $pdo, int $siteId, array &$params): string
+    {
+        self::ensureSchema($pdo);
+        $params['visibility_site'] = $siteId;
+        $params['visibility_now'] = gmdate('Y-m-d H:i:s');
+        return "(p.published_at IS NULL OR p.published_at <= :visibility_now)
+            AND NOT EXISTS (SELECT 1 FROM cms_post_meta m
+                WHERE m.site_id = :visibility_site AND m.page_id = p.id
+                AND (m.post_password <> '' OR m.editorial_state <> 'published'))";
+    }
+
     public static function ensureSchema(PDO $pdo): void
     {
         $hash = spl_object_id($pdo);

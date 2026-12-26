@@ -1,47 +1,50 @@
 <?php
 declare(strict_types=1);
-use VazinCMS\Security;
+use VazinCMS\{Security, SiteLocale};
 ?>
-<section class="public-main" style="max-width:1100px;margin:2rem auto;padding:0 1rem">
-  <nav style="margin-bottom:1rem;font-size:.9rem"><a href="/courses">آموزشگاه</a> / <strong><?= Security::e((string)$course['title']) ?></strong></nav>
-  <?php if ($enrollSuccess): ?><div class="public-card" style="border-inline-start:4px solid #059669;margin-bottom:1.5rem"><p>✅ <?= Security::e($enrollSuccess) ?></p></div><?php endif; ?>
-  <?php if ($enrollError): ?><div class="public-card" style="border-inline-start:4px solid #dc2626;margin-bottom:1.5rem"><p><?= Security::e($enrollError) ?></p></div><?php endif; ?>
-
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:1.5rem;align-items:start">
-    <div class="public-card">
-      <span class="vz-badge">مدرس: <?= Security::e((string)$course['instructor']) ?> · <?= (int)$course['duration_hours'] ?> ساعت</span>
-      <h1 style="margin:.5rem 0"><?= Security::e((string)$course['title']) ?></h1>
-      <p style="line-height:1.9"><?= nl2br(Security::e((string)$course['summary'])) ?></p>
-      <h2 style="font-size:1.15rem;margin-top:1.5rem">سرفصل دروس (<?= count($lessons) ?> جلسه)</h2>
+<section class="public-main vz-shop">
+  <nav class="vz-breadcrumb"><a href="/courses<?= Security::e($localeQuery) ?>"><?= Security::e($catalog['academy']) ?></a> / <bdi><?= Security::e((string)$course['title']) ?></bdi></nav>
+  <?php if (!empty($enrollSuccess)): ?><p class="public-card vz-receipt" role="status"><?= Security::e((string)$enrollSuccess) ?></p><?php endif; ?>
+  <?php if (!empty($enrollError)): ?><p class="vz-error" role="alert"><?= Security::e((string)$enrollError) ?></p><?php endif; ?>
+  <div class="vz-split">
+    <article class="public-card">
+      <span class="vz-badge"><?= (int)$course['duration_hours'] ?> <?= Security::e($catalog['hours']) ?></span>
+      <h1><?= Security::e((string)$course['title']) ?></h1>
+      <p><?= Security::e($catalog['instructor']) ?> <bdi><?= Security::e((string)$course['instructor']) ?></bdi></p>
+      <p><?= nl2br(Security::e((string)$course['summary'])) ?></p>
+      <h2><?= Security::e($catalog['outline']) ?></h2>
       <?php if (!$lessons): ?>
-        <p class="muted">سرفصل‌های تفصیلی به‌زودی درج می‌شوند.</p>
+        <p class="muted"><?= Security::e($catalog['noLessons']) ?></p>
       <?php else: ?>
-        <?php foreach ($lessons as $idx => $ls): ?>
-          <details class="cms-faq-item">
-            <summary>جلسه <?= $idx + 1 ?>: <?= Security::e((string)$ls['title']) ?> <small class="muted">(<?= (int)$ls['duration_minutes'] ?> دقیقه<?= !empty($ls['is_free_preview']) ? ' · پیش‌نمایش رایگان' : '' ?>)</small></summary>
-            <?php if (!empty($ls['is_free_preview'])): ?>
-              <p><?= nl2br(Security::e((string)$ls['content'])) ?></p>
+        <?php foreach ($lessons as $idx => $lesson): ?>
+          <details class="vz-lesson">
+            <summary>
+              <bdi><?= $idx + 1 ?>. <?= Security::e((string)$lesson['title']) ?></bdi>
+              <small class="muted"><?= (int)$lesson['duration_minutes'] ?> <?= Security::e($catalog['minutes']) ?>
+                <?php if (!empty($lesson['is_free_preview'])): ?> · <?= Security::e($catalog['preview']) ?><?php endif; ?>
+              </small>
+            </summary>
+            <?php if (!empty($lesson['is_free_preview'])): ?>
+              <p><?= nl2br(Security::e((string)$lesson['content'])) ?></p>
             <?php else: ?>
-              <p class="muted">🔒 مشاهده محتوای کامل این جلسه ویژه دانشجویان ثبت‌نام‌شده است.</p>
+              <p class="muted"><?= Security::e($catalog['members']) ?></p>
             <?php endif; ?>
           </details>
         <?php endforeach; ?>
       <?php endif; ?>
-    </div>
-
+    </article>
     <form class="public-card" method="post">
-      <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
-      <h2>ثبت‌نام در دوره</h2>
-      <div style="font-size:1.5rem;font-weight:800;color:var(--vz-primary,#2457c5);margin-bottom:1rem">
-        <?= (float)$course['price'] > 0 ? number_format((float)$course['price']) . ' ' . Security::e((string)$course['currency']) : 'رایگان' ?>
+      <h2><?= Security::e($catalog['enroll']) ?></h2>
+      <div class="vz-price">
+        <?php if ((float)$course['price'] > 0): ?>
+          <bdi dir="ltr"><?= SiteLocale::amount((float)$course['price']) ?> <?= Security::e((string)$course['currency']) ?></bdi>
+        <?php else: ?><?= Security::e($catalog['free']) ?><?php endif; ?>
       </div>
-      <label>نام و نام خانوادگی دانشجو<input name="student_name" required></label>
-      <label>نشانی ایمیل<input type="email" name="student_email" dir="ltr" required></label>
-      <button type="submit" style="width:100%;margin-top:1rem">ثبت‌نام قطعی در دوره</button>
+      <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
+      <label><?= Security::e($catalog['name']) ?><input name="student_name" dir="auto" autocomplete="name" required></label>
+      <label><?= Security::e($catalog['email']) ?><input type="email" name="student_email" dir="ltr" autocomplete="email" required></label>
+      <button type="submit"><?= Security::e($catalog['enroll']) ?></button>
     </form>
   </div>
-
-  <?php if (!empty($reviewsHtml)): ?>
-    <section class="public-card" style="margin-top:1.75rem"><?= $reviewsHtml ?></section>
-  <?php endif; ?>
+  <?php if (!empty($reviewsHtml)): ?><section class="public-card vz-discussion"><?= $reviewsHtml ?></section><?php endif; ?>
 </section>

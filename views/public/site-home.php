@@ -1,18 +1,159 @@
 <?php
-use VazinCMS\{Security,SiteLocale};
-$copy=SiteLocale::text($locale);
-$decode=static function(string $key,array $fallback)use($settings,$locale):array{$localized=$key.'.'.$locale;$value=json_decode((string)($settings[$localized]??$settings[$key]??''),true);return is_array($value)&&$value?$value:$fallback;};
-$pick=static function(string $key,string $fallback)use($settings,$locale):string{$localized=trim((string)($settings[$key.'.'.$locale]??''));if($localized!=='')return$localized;$global=trim((string)($settings[$key]??''));return$global!==''?$global:$fallback;};
-$features=$decode('features_json',$copy['features']);$steps=$decode('steps_json',$copy['steps']);$stats=$decode('stats_json',$copy['stats']);$faqs=$decode('faq_json',$copy['faq']);
-$title=$pick('hero_title',$copy['title']);$text=$pick('hero_text',$copy['text']);$badge=$pick('hero_badge',$copy['badge']);
-$primaryUrl=$pick('primary_cta_url','/'.$locale.'/page/contact');$secondaryUrl=$pick('secondary_cta_url','/'.$locale.'/page/about');
-$mark=mb_strtoupper(mb_substr(preg_replace('/[^\p{L}\p{N}]+/u','',$siteName),0,2));
+use VazinCMS\{BlockEditor,Security,SiteLocale};
+
+$copy = SiteLocale::text($locale);
+$pick = static function (string $key, string $fallback = '') use ($settings, $locale): string {
+    foreach ([$key . '.' . $locale, $key] as $setting) {
+        $value = trim((string)($settings[$setting] ?? ''));
+        if ($value !== '') return $value;
+    }
+    return $fallback;
+};
+$rows = static function (string $key) use ($pick): array {
+    $values = json_decode($pick($key), true);
+    if (!is_array($values)) return [];
+    return array_values(array_filter($values, static fn($item): bool => is_array($item)
+        && is_scalar($item[0] ?? null) && is_scalar($item[1] ?? null)));
+};
+$features = $rows('features_json');
+$steps = $rows('steps_json');
+$stats = $rows('stats_json');
+$faqs = $rows('faq_json');
+$title = $pick('hero_title', trim((string)($page['title'] ?? '')) ?: $siteName);
+$text = $pick('hero_text', $pick('site_description'));
+$badge = $pick('hero_badge', $pick('site_tagline', $title !== $siteName ? $siteName : $publicLabels['home']));
+$body = $page ? BlockEditor::renderPageBody($page, $locale) : '';
+$cover = (string)($page['featured_image'] ?? '');
+if (!preg_match('~\A/uploads/[a-f0-9]{32}\.(?:png|webp|jpg|gif)\z~', $cover)) $cover = '';
+$actions = [];
+$catalog = SiteLocale::catalogLabels($locale);
+$shopUrl = '/shop?ui_lang=' . rawurlencode($locale);
+foreach (['primary' => 'start', 'secondary' => 'more'] as $type => $label) {
+    $href = $pick($type . '_cta_url');
+    if ($href === '' || !preg_match('~\A(?:/(?!/)|https?://|mailto:|tel:|#)[^\s\\\\]*\z~iu', $href)) continue;
+    $actions[] = [$href, $pick($type . '_cta_label', $copy[$label])];
+}
+// Unconfigured installations have no sample contact or about pages.
+if (!$actions) {
+    if (!empty($shopPreview)) $actions[] = [$shopUrl, $catalog['shop']];
+    if ($body !== '') $actions[] = ['#home-content', $publicLabels['read']];
+    if (count($actions) < 2) $actions[] = ['/' . $locale . '/archive', $publicLabels['archive']];
+    if (count($actions) === 1) $actions[] = ['/' . $locale . '/search', $publicLabels['search']];
+}
 ?>
-<section class="vz-hero"><div class="hero-copy"><span class="vz-badge"><?=Security::e($badge)?></span><h1><?=Security::e($title)?></h1><p><?=Security::e($text)?></p><div class="hero-actions"><a class="primary" href="<?=Security::e($primaryUrl)?>"><?=Security::e($pick('primary_cta_label',$copy['start']))?></a><a class="secondary" href="<?=Security::e($secondaryUrl)?>"><?=Security::e($pick('secondary_cta_label',$copy['more']))?></a></div></div><div class="hero-visual" aria-hidden="true"><span><?=Security::e($mark?:mb_substr($siteName,0,1))?></span><i></i><i></i><i></i></div></section>
-<section class="vz-stats"><?php foreach($stats as $item):?><article><strong><?=Security::e((string)($item[0]??''))?></strong><span><?=Security::e((string)($item[1]??''))?></span></article><?php endforeach;?></section>
-<section class="vz-section"><div class="section-heading"><span><?=Security::e($copy['features_label'])?></span><h2><?=Security::e($copy['features_title'])?></h2></div><div class="feature-grid"><?php foreach($features as $index=>$item):?><article><b><?=str_pad((string)($index+1),2,'0',STR_PAD_LEFT)?></b><h3><?=Security::e((string)($item[0]??''))?></h3><p><?=Security::e((string)($item[1]??''))?></p></article><?php endforeach;?></div></section>
-<section class="vz-section steps"><div class="section-heading"><span><?=Security::e($copy['steps_label'])?></span><h2><?=Security::e($copy['steps_title'])?></h2></div><div class="steps-grid"><?php foreach($steps as $index=>$item):?><article><em><?=$index+1?></em><div><h3><?=Security::e((string)($item[0]??''))?></h3><p><?=Security::e((string)($item[1]??''))?></p></div></article><?php endforeach;?></div></section>
-<?php if(!empty($page['body'])):?><section class="vz-section content-section"><div class="section-heading"><span><?=Security::e($copy['about'])?></span><h2><?=Security::e($page['title']??$siteName)?></h2></div><div class="rich-content"><?=nl2br(Security::e($page['body']))?></div></section><?php endif;?>
-<section class="vz-section faq"><div class="section-heading"><span><?=Security::e($copy['faq_label'])?></span><h2><?=Security::e($copy['faq_title'])?></h2></div><div class="faq-list"><?php foreach($faqs as $item):?><details><summary><?=Security::e((string)($item[0]??''))?></summary><p><?=Security::e((string)($item[1]??''))?></p></details><?php endforeach;?></div></section>
-<section class="final-cta"><div><h2><?=Security::e($pick('site_tagline',$copy['ready']))?></h2><p><?=Security::e($pick('site_description',$copy['ready_text']))?></p></div><a href="<?=Security::e($primaryUrl)?>"><?=Security::e($pick('primary_cta_label',$copy['start']))?></a></section>
-<script nonce="<?=Security::e(Security::cspNonce())?>" type="application/ld+json"><?=json_encode(['@context'=>'https://schema.org','@type'=>'Organization','name'=>$siteName,'description'=>$settings['site_description.'.$locale]??$settings['site_description']??$text,'url'=>($_SERVER['REQUEST_SCHEME']??'https').'://'.($_SERVER['HTTP_HOST']??'')],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)?></script>
+<section class="vz-hero">
+  <div class="hero-copy">
+    <span class="vz-badge"><?=Security::e($badge)?></span>
+    <h1><?=Security::e($title)?></h1>
+    <?php if ($text !== ''): ?><p><?=Security::e($text)?></p><?php endif; ?>
+    <div class="hero-actions">
+    <?php foreach ($actions as $index => [$href, $label]): ?>
+      <a class="<?=$index === 0 ? 'primary' : 'secondary'?>" href="<?=Security::e($href)?>"><?=Security::e($label)?></a>
+    <?php endforeach; ?>
+    </div>
+  </div>
+  <?php if ($cover !== ''): ?>
+  <div class="vz-cover"><img src="<?=Security::e($cover)?>" alt="" fetchpriority="high"></div>
+  <?php else: ?>
+  <div class="vz-art" aria-hidden="true">
+    <svg viewBox="0 0 540 410" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="vz-sheet" x1="0" x2="1" y1="0" y2="1">
+          <stop stop-color="var(--art-bright)"/><stop offset=".5" stop-color="var(--art-blue)"/><stop offset="1" stop-color="var(--art-deep)"/>
+        </linearGradient>
+        <linearGradient id="vz-rim" x1="0" x2="0" y1="0" y2="1">
+          <stop stop-color="white"/><stop offset="1" stop-color="var(--art-bright)"/>
+        </linearGradient>
+        <path id="vz-plane" d="M75 132 Q49 120 76 107 L245 28 Q270 16 296 28 L464 107 Q491 120 465 132 L296 215 Q270 228 244 215 Z"/>
+      </defs>
+      <g stroke="currentColor" opacity=".22" stroke-width="1">
+        <ellipse cx="270" cy="292" rx="260" ry="104"/><ellipse cx="270" cy="292" rx="219" ry="86"/>
+        <path d="M8 292h524M270 173v229M50 374l442-170M50 204l442 170"/>
+      </g>
+      <g stroke="url(#vz-rim)" stroke-width="2" fill="url(#vz-sheet)">
+        <use href="#vz-plane" y="146" opacity=".6"/><use href="#vz-plane" y="76" opacity=".82"/>
+        <use href="#vz-plane" y="13"/>
+      </g>
+      <g fill="#071729" opacity=".8" transform="matrix(.92 .44 -.94 .45 270 59)">
+        <rect width="170" height="20" rx="7"/><rect y="35" width="72" height="94" rx="9"/>
+        <rect x="85" y="35" width="85" height="12" rx="5"/><rect x="85" y="58" width="85" height="12" rx="5"/>
+        <rect x="85" y="81" width="60" height="12" rx="5"/><rect x="85" y="109" width="43" height="20" rx="6"/>
+      </g>
+      <g fill="currentColor"><circle cx="92" cy="347" r="5"/><circle cx="493" cy="239" r="4"/><circle cx="411" cy="358" r="4"/></g>
+    </svg>
+  </div>
+  <?php endif; ?>
+</section>
+<?php if (!empty($shopPreview)): ?>
+<section class="vz-section vz-shop vz-shop-preview">
+  <div class="section-heading">
+    <h2><?=Security::e($catalog['products'])?></h2>
+    <a class="vz-detail" href="<?=Security::e($shopUrl)?>"><?=Security::e($catalog['shop'])?></a>
+  </div>
+  <div class="feature-grid vz-catalog">
+    <?php foreach ($shopPreview as $item):
+      $available = !empty($item['is_digital']) || (int)$item['stock'] > 0;
+      $url = '/shop/' . $item['slug'] . '?ui_lang=' . rawurlencode($locale);
+    ?>
+    <article class="public-card vz-product-card">
+      <?php if (!empty($item['image_url'])): ?>
+        <img class="vz-product-image" src="<?=Security::e((string)$item['image_url'])?>" alt="" loading="lazy">
+      <?php endif; ?>
+      <span class="vz-badge<?=$available ? '' : ' unavailable'?>"><?=Security::e($catalog[!$available ? 'soldOut' : (!empty($item['is_digital']) ? 'digital' : 'inStock')])?></span>
+      <h3><a href="<?=Security::e($url)?>"><?=Security::e((string)$item['title'])?></a></h3>
+      <div class="vz-price"><bdi dir="ltr"><?=SiteLocale::amount((float)$item['price'])?> <?=Security::e((string)$item['currency'])?></bdi></div>
+    </article>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+<?php if ($stats): ?>
+<section class="vz-stats">
+  <?php foreach ($stats as [$value, $label]): ?><article><strong><bdi><?=Security::e((string)$value)?></bdi></strong><span><?=Security::e((string)$label)?></span></article><?php endforeach; ?>
+</section>
+<?php endif; ?>
+<?php if ($body !== ''): ?>
+<section id="home-content" class="vz-section content-section">
+  <?php if ($title !== ($page['title'] ?? '')): ?><h2><?=Security::e((string)$page['title'])?></h2><?php endif; ?>
+  <div class="content-body"><?=$body?></div>
+</section>
+<?php endif; ?>
+<?php foreach (['features' => $features, 'steps' => $steps] as $group => $items): ?>
+<?php if ($items): ?>
+<section class="vz-section">
+  <div class="section-heading"><span><?=Security::e($pick($group.'_label', $copy[$group.'_label']))?></span><h2><?=Security::e($pick($group.'_title', $copy[$group.'_title']))?></h2></div>
+  <div class="<?=$group === 'features' ? 'feature-grid' : 'steps-grid'?>">
+  <?php foreach ($items as $index => [$name, $detail]): ?>
+    <article><bdi class="vz-number" dir="ltr"><?=str_pad((string)($index+1),2,'0',STR_PAD_LEFT)?></bdi><div><h3><?=Security::e((string)$name)?></h3><p><?=Security::e((string)$detail)?></p></div></article>
+  <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+<?php endforeach; ?>
+<?php if (!empty($latestPosts)): ?>
+<section class="vz-section">
+  <div class="section-heading"><h2><?=Security::e($publicLabels['latest'])?></h2></div>
+  <div class="feature-grid vz-posts">
+    <?php foreach ($latestPosts as $item): ?>
+      <article><h3><a href="/<?=Security::e($locale)?>/page/<?=Security::e((string)$item['slug'])?>"><?=Security::e((string)$item['title'])?></a></h3></article>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+<?php if ($faqs): ?>
+<section class="vz-section faq">
+  <div class="section-heading"><span><?=Security::e($copy['faq_label'])?></span><h2><?=Security::e($copy['faq_title'])?></h2></div>
+  <div class="faq-list">
+    <?php foreach ($faqs as [$question, $answer]): ?>
+      <details><summary><?=Security::e((string)$question)?></summary><p><?=Security::e((string)$answer)?></p></details>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+<?php if ($pick('primary_cta_url') !== '' && $actions[0][0] === $pick('primary_cta_url')): ?>
+<section class="final-cta">
+  <div><h2><?=Security::e($pick('site_tagline', $copy['ready']))?></h2><p><?=Security::e($pick('site_description', $copy['ready_text']))?></p></div>
+  <a href="<?=Security::e($actions[0][0])?>"><?=Security::e($actions[0][1])?></a>
+</section>
+<?php endif; ?>
+<script nonce="<?=Security::e(Security::cspNonce())?>" type="application/ld+json"><?=json_encode(['@context'=>'https://schema.org','@type'=>'Organization','name'=>$siteName,'description'=>$settings['site_description.'.$locale]??$settings['site_description']??$text,'url'=>($_SERVER['REQUEST_SCHEME']??'https').'://'.($_SERVER['HTTP_HOST']??'')],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?></script>

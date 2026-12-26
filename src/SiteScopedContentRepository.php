@@ -179,6 +179,20 @@ final class SiteScopedContentRepository
         return is_array($result)?$result:null;
     }
 
+    /** Public homepage links only. Never include a post body in these cards. */
+    public function latestPosts(string $locale): array
+    {
+        $args = ['site' => $this->siteId, 'locale' => $locale];
+        $visible = PostMetaService::publicListing($this->pdo, $this->siteId, $args);
+        $q = $this->pdo->prepare(
+            "SELECT p.slug,p.title FROM cms_pages p WHERE p.site_id=:site AND p.locale=:locale " .
+            "AND p.status='published' AND p.trash_status='active' AND p.content_type='post' " .
+            "AND $visible ORDER BY p.id DESC LIMIT 3"
+        );
+        $q->execute($args);
+        return $q->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function menuItems(string $locale): array
     {
         $q=$this->pdo->prepare(
@@ -193,11 +207,11 @@ final class SiteScopedContentRepository
     {
         $term=trim($term);
         if ($term==='') return [];
-        $sql='SELECT i.page_id,i.locale,i.content_type,i.title FROM cms_search_index i ' .
-            'JOIN cms_pages p ON p.id=i.page_id AND p.site_id=i.site_id ' .
+        $sql='SELECT i.page_id,p.locale,p.content_type,p.title,p.slug FROM cms_search_index i ' .
+            'JOIN cms_pages p ON p.id=i.page_id AND p.site_id=i.site_id AND p.locale=i.locale ' .
             "WHERE i.site_id=:site AND p.site_id=:parent " .
             "AND p.status='published' AND p.trash_status='active' " .
-            'AND (lower(i.title) LIKE :title OR lower(i.search_text) LIKE :content)';
+            'AND (lower(p.title) LIKE :title OR lower(i.search_text) LIKE :content)';
         $args=['site'=>$this->siteId,'parent'=>$this->siteId,
             'title'=>'%'.mb_strtolower($term).'%',
             'content'=>'%'.mb_strtolower($term).'%'];
@@ -205,6 +219,7 @@ final class SiteScopedContentRepository
             $sql.=' AND i.locale=:locale';
             $args['locale']=$locale;
         }
+        $sql.=' AND '.PostMetaService::publicListing($this->pdo, $this->siteId, $args);
         $sql.=' ORDER BY i.page_id DESC LIMIT 100';
         $q=$this->pdo->prepare($sql);
         $q->execute($args);

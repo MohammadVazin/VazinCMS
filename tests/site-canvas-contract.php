@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__).'/src/SiteUniqueKeys.php';
 require dirname(__DIR__).'/src/SiteAppearanceSettings.php';
-foreach(['DatabaseTransaction','SiteTemplateBuilder','SiteCanvas','SiteCanvasRenderer','BlockEditor','Security','SiteLocale'] as $f)require dirname(__DIR__).'/src/'.$f.'.php';
+foreach(['DatabaseTransaction','SiteTemplateBuilder','PostMetaService','SiteCanvas','SiteCanvasRenderer','BlockEditor','Security','SiteLocale'] as $f)require dirname(__DIR__).'/src/'.$f.'.php';
 use VazinCMS\{SiteCanvas,SiteCanvasRenderer,SiteTemplateBuilder};
 $count=0;$check=static function(bool $ok,string $name)use(&$count){if(!$ok)throw new RuntimeException('CANVAS_QA_FAIL:'.$name);$count++;echo 'PASS '.$name.PHP_EOL;};
 $denied=static function(callable $fn,string $code)use($check){try{$fn();}catch(RuntimeException $e){$check($e->getMessage()===$code,$code);return;}throw new RuntimeException('UNEXPECTED_ACCEPT:'.$code);};
@@ -14,7 +14,7 @@ foreach([false,true] as $scoped){
  $db->exec("CREATE TABLE users(id INTEGER PRIMARY KEY,role TEXT,status TEXT);INSERT INTO users VALUES(10,'owner','active'),(20,'editor','active'),(30,'owner','disabled'),(40,'owner','active')");
  $db->exec("CREATE TABLE cms_site_memberships(site_id INTEGER,user_id INTEGER,site_role TEXT);INSERT INTO cms_site_memberships VALUES(1,10,'owner'),(1,20,'editor'),(1,30,'owner'),(2,40,'owner')");
  $db->exec('CREATE TABLE cms_settings('.($scoped?'site_id INTEGER,':'').'setting_key TEXT,setting_value TEXT,updated_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY('.($scoped?'site_id,':'').'setting_key))');
- $db->exec('CREATE TABLE cms_pages(id INTEGER PRIMARY KEY,'.($scoped?'site_id INTEGER,':'')."slug TEXT,locale TEXT,title TEXT,body TEXT,content_type TEXT,status TEXT,trash_status TEXT DEFAULT 'active')");
+ $db->exec('CREATE TABLE cms_pages(id INTEGER PRIMARY KEY,'.($scoped?'site_id INTEGER,':'')."slug TEXT,locale TEXT,title TEXT,body TEXT,content_type TEXT,status TEXT,published_at TEXT,trash_status TEXT DEFAULT 'active')");
  $insert=$db->prepare('INSERT INTO cms_pages('.($scoped?'site_id,':'').'slug,locale,title,body,content_type,status,trash_status) VALUES('.($scoped?'1,':'').':slug,:loc,:title,:body,:type,:status,:trash)');
  for($i=1;$i<=14;$i++)$insert->execute(['slug'=>'post-'.$i,'loc'=>'fa','title'=>'نوشته '.$i,'body'=>'متن '.$i,'type'=>'post','status'=>'published','trash'=>'active']);
  foreach([['hidden','draft','active','post','fa'],['deleted','published','trash','post','fa'],['english','published','active','post','en'],['page','published','active','page','fa']] as [$slug,$status,$trash,$type,$loc])$insert->execute(compact('slug','status','trash','type','loc')+['title'=>'SECRET '.$slug,'body'=>'private']);

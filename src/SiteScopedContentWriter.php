@@ -289,6 +289,22 @@ final class SiteScopedContentWriter
         $this->authorize($actorId,['owner','admin','editor']);
     }
 
+    /** Metadata-only update. No storage operation or replacement upload is needed. */
+    public function updateMediaAlt(int $actorId, int $mediaId, string $text): void
+    {
+        $this->assertMediaWrite($actorId);
+        if ($mediaId < 1) throw new RuntimeException('tenant_content_unavailable');
+        $text = trim($text);
+        if (!mb_check_encoding($text, 'UTF-8') || mb_strlen($text, 'UTF-8') > 255 || str_contains($text, "\0")) {
+            throw new RuntimeException('tenant_media_alt_invalid');
+        }
+        $query = $this->pdo->prepare(
+            'UPDATE cms_media SET alt_text=:alt WHERE site_id=:site AND id=:id'
+        );
+        $query->execute(['alt'=>$text, 'site'=>$this->siteId, 'id'=>$mediaId]);
+        if ($query->rowCount() !== 1) throw new RuntimeException('tenant_content_unavailable');
+    }
+
     public function menus(int $actorId): array
     {
         $this->authorize($actorId,['owner','admin','editor']);
