@@ -7,10 +7,10 @@ An owner of a single-site SQLite installation can open **Themes and modules** at
 | Theme | What changes |
 | --- | --- |
 | Default | The homepage uses a split introduction, responsive cover art and optional content sections. |
-| Editorial | The reading column is narrower and posts appear in a list with larger headings. |
-| Storefront | The homepage shows up to three active products when Commerce is enabled and populated. Each one opens the product detail page. |
+| Editorial | The latest three public headlines appear beside the introduction. Articles use a narrower reading column. |
+| Storefront | The introduction links to up to three active products with prices and availability when Commerce has a catalog. |
 
-A fresh installation links to its local posts and search pages. A saved call to action takes precedence. Hero text, section titles, links, feature pairs, steps, statistics and questions can use the site's existing locale-specific settings. The built-in illustration is a fallback for a missing local cover. Authored columns, galleries and imported WordPress blocks render on the homepage as well as on individual pages. WordPress shortcodes are never evaluated as native shortcodes.
+A fresh installation links to its local posts and search pages. A saved call to action takes precedence. Hero text, section titles, links, feature pairs, steps, statistics and questions can use the site's existing locale-specific settings. An uploaded cover stays in place and moves the headlines or products below it. An empty catalog or a site without public posts falls back to the built-in illustration. Authored columns, galleries and imported WordPress blocks render on the homepage as well as on individual pages. WordPress shortcodes are never evaluated as native shortcodes.
 
 Search uses the current page address, site and language. The homepage, archive, recent-posts shortcode, RSS and JSON feed skip restricted and future posts. A protected page renders its password prompt before the body is passed to the theme or Canvas. Store and course navigation keeps the selected language. Catalog labels are available in Persian, English, Arabic and Russian. User-written titles, summaries and third-party messages retain their own language.
 
@@ -27,5 +27,7 @@ The browser checks above are separate from CI. Changes are shipped through a ver
 ## راهنمای کوتاه
 
 در نصب مستقل تک‌سایتی، مالک از بخش «قالب‌ها و افزونه‌ها» قالب پیش‌فرض، نشریه یا فروشگاه را انتخاب می‌کند. در قالب فروشگاهی، اگر افزونهٔ فروشگاه فعال باشد، حداکثر سه محصول فعال روی صفحهٔ اول دیده می‌شود. در قالب نشریه، فهرست نوشته‌ها و عرض ستون مطالعه تغییر می‌کند.
+
+در قالب نشریه، سه نوشتهٔ عمومی تازه کنار تیتر اصلی قرار می‌گیرند. در فروشگاه، همین بخش قیمت و موجودی محصولات را نشان می‌دهد. اگر تصویر اصلی را انتخاب کرده باشید، نوشته‌ها و محصولات پایین تصویر قرار می‌گیرند.
 
 نام و محتوای سایت، تصویر اصلی بارگذاری‌شده و تنظیمات ذخیره‌شدهٔ طراحی و صفحه‌ساز حفظ می‌شوند. در نصب خالی، دکمه‌ها به نوشته‌ها و جست‌وجوی همان سایت می‌رسند. از کتابخانهٔ رسانه می‌توانید توضیح تصویر را بدون بارگذاری دوباره ویرایش یا پاک کنید.

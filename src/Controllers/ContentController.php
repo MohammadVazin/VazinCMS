@@ -492,10 +492,12 @@ final class ContentController
         $view = (string)ExtensionRuntime::filter('site.home_view', 'site-home', ['profile' => $profile, 'locale' => $locale]);
         $latestPosts = [];
         $shopPreview = [];
+        $editorialHome = false;
         if ($view === 'site-home') {
             if ($repo) $latestPosts = $repo->latestPosts($locale);
             try {
                 $activeTheme = \VazinCMS\ExtensionManager::activeTheme();
+                $editorialHome = ($activeTheme['extension_key'] ?? '') === 'vazin-editorial';
                 if (($activeTheme['extension_key'] ?? '') === 'vazin-storefront'
                     && \VazinCMS\ExtensionManager::isActive('module', 'vazin-commerce')) {
                     $shop = new ModuleDatabase($pdo, 'vazin-commerce', SiteContext::id());
@@ -513,7 +515,7 @@ final class ContentController
         }
         View::renderPublic($view, [
             'locale' => $locale, 'page' => $page, 'settings' => $settings, 'profile' => $profile,
-            'latestPosts' => $latestPosts, 'shopPreview' => $shopPreview,
+            'latestPosts' => $latestPosts, 'shopPreview' => $shopPreview, 'editorialHome' => $editorialHome,
             'meta' => $this->pageMeta($page), 'menu' => $this->menu($locale), 'siteName' => $siteName,
         ]);
     }

@@ -40,7 +40,65 @@ if (!$actions) {
     if (count($actions) < 2) $actions[] = ['/' . $locale . '/archive', $publicLabels['archive']];
     if (count($actions) === 1) $actions[] = ['/' . $locale . '/search', $publicLabels['search']];
 }
-?>
+$latestPosts = $latestPosts ?? [];
+$shopPreview = $shopPreview ?? [];
+// Prefer the owner's cover. Otherwise use this space for the theme's live content.
+$frontShop = $cover === '' && $shopPreview !== [];
+$frontPosts = $cover === '' && !$frontShop && !empty($editorialHome) && $latestPosts !== [];
+$renderHeadlines = static function () use ($publicLabels, $latestPosts, $locale, $frontPosts): void { ?>
+<section class="vz-section vz-headlines">
+  <div class="section-heading">
+    <h2><?=Security::e($publicLabels['latest'])?></h2>
+    <?php if ($frontPosts): ?>
+      <a class="vz-detail" href="/<?=Security::e($locale)?>/archive"><?=Security::e($publicLabels['archive'])?></a>
+    <?php endif; ?>
+  </div>
+  <div class="feature-grid vz-posts">
+    <?php foreach ($latestPosts as $index => $item): ?>
+      <article>
+        <?php if ($frontPosts): ?><bdi class="vz-number" dir="ltr" aria-hidden="true"><?=str_pad((string)($index+1),2,'0',STR_PAD_LEFT)?></bdi><?php endif; ?>
+        <h3><a href="/<?=Security::e($locale)?>/page/<?=Security::e((string)$item['slug'])?>"><bdi><?=Security::e((string)$item['title'])?></bdi></a></h3>
+      </article>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php };
+$renderShelf = static function () use ($shopPreview, $catalog, $locale, $shopUrl, $frontShop): void { ?>
+<section class="vz-section vz-shop vz-shop-preview">
+  <div class="section-heading">
+    <h2><?=Security::e($catalog['products'])?></h2>
+    <a class="vz-detail" href="<?=Security::e($shopUrl)?>"><?=Security::e($catalog['shop'])?></a>
+  </div>
+  <div class="feature-grid vz-catalog">
+    <?php foreach ($shopPreview as $item):
+      $available = !empty($item['is_digital']) || (int)$item['stock'] > 0;
+      $url = '/shop/' . $item['slug'] . '?ui_lang=' . rawurlencode($locale);
+    ?>
+    <article class="public-card vz-product-card">
+      <?php if (!empty($item['image_url'])): ?>
+        <img class="vz-product-image" src="<?=Security::e((string)$item['image_url'])?>" alt="" loading="<?=$frontShop ? 'eager' : 'lazy'?>">
+      <?php elseif ($frontShop): ?>
+        <span class="vz-item-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <?php if (!empty($item['is_digital'])): ?>
+            <rect x="7" y="6" width="34" height="31" rx="5"/>
+            <path d="M24 13v16m-7-7 7 7 7-7M15 42h18"/>
+            <?php else: ?>
+            <path d="M24 4 43 14v20L24 44 5 34V14ZM5 14l19 10 19-10M24 24v20M14 9l19 10v8"/>
+            <?php endif; ?>
+          </svg>
+        </span>
+      <?php endif; ?>
+      <div class="vz-item-copy">
+        <span class="vz-badge<?=$available ? '' : ' unavailable'?>"><?=Security::e($catalog[!$available ? 'soldOut' : (!empty($item['is_digital']) ? 'digital' : 'inStock')])?></span>
+        <h3><a href="<?=Security::e($url)?>"><bdi><?=Security::e((string)$item['title'])?></bdi></a></h3>
+      </div>
+      <div class="vz-price"><bdi dir="ltr"><?=SiteLocale::amount((float)$item['price'])?> <?=Security::e((string)$item['currency'])?></bdi></div>
+    </article>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php }; ?>
 <section class="vz-hero">
   <div class="hero-copy">
     <span class="vz-badge"><?=Security::e($badge)?></span>
@@ -54,6 +112,10 @@ if (!$actions) {
   </div>
   <?php if ($cover !== ''): ?>
   <div class="vz-cover"><img src="<?=Security::e($cover)?>" alt="" fetchpriority="high"></div>
+  <?php elseif ($frontShop): ?>
+    <?php $renderShelf(); ?>
+  <?php elseif ($frontPosts): ?>
+    <?php $renderHeadlines(); ?>
   <?php else: ?>
   <div class="vz-art" aria-hidden="true">
     <svg viewBox="0 0 540 410" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -84,29 +146,7 @@ if (!$actions) {
   </div>
   <?php endif; ?>
 </section>
-<?php if (!empty($shopPreview)): ?>
-<section class="vz-section vz-shop vz-shop-preview">
-  <div class="section-heading">
-    <h2><?=Security::e($catalog['products'])?></h2>
-    <a class="vz-detail" href="<?=Security::e($shopUrl)?>"><?=Security::e($catalog['shop'])?></a>
-  </div>
-  <div class="feature-grid vz-catalog">
-    <?php foreach ($shopPreview as $item):
-      $available = !empty($item['is_digital']) || (int)$item['stock'] > 0;
-      $url = '/shop/' . $item['slug'] . '?ui_lang=' . rawurlencode($locale);
-    ?>
-    <article class="public-card vz-product-card">
-      <?php if (!empty($item['image_url'])): ?>
-        <img class="vz-product-image" src="<?=Security::e((string)$item['image_url'])?>" alt="" loading="lazy">
-      <?php endif; ?>
-      <span class="vz-badge<?=$available ? '' : ' unavailable'?>"><?=Security::e($catalog[!$available ? 'soldOut' : (!empty($item['is_digital']) ? 'digital' : 'inStock')])?></span>
-      <h3><a href="<?=Security::e($url)?>"><?=Security::e((string)$item['title'])?></a></h3>
-      <div class="vz-price"><bdi dir="ltr"><?=SiteLocale::amount((float)$item['price'])?> <?=Security::e((string)$item['currency'])?></bdi></div>
-    </article>
-    <?php endforeach; ?>
-  </div>
-</section>
-<?php endif; ?>
+<?php if ($shopPreview && !$frontShop) $renderShelf(); ?>
 <?php if ($stats): ?>
 <section class="vz-stats">
   <?php foreach ($stats as [$value, $label]): ?><article><strong><bdi><?=Security::e((string)$value)?></bdi></strong><span><?=Security::e((string)$label)?></span></article><?php endforeach; ?>
@@ -130,16 +170,7 @@ if (!$actions) {
 </section>
 <?php endif; ?>
 <?php endforeach; ?>
-<?php if (!empty($latestPosts)): ?>
-<section class="vz-section">
-  <div class="section-heading"><h2><?=Security::e($publicLabels['latest'])?></h2></div>
-  <div class="feature-grid vz-posts">
-    <?php foreach ($latestPosts as $item): ?>
-      <article><h3><a href="/<?=Security::e($locale)?>/page/<?=Security::e((string)$item['slug'])?>"><?=Security::e((string)$item['title'])?></a></h3></article>
-    <?php endforeach; ?>
-  </div>
-</section>
-<?php endif; ?>
+<?php if ($latestPosts && !$frontPosts) $renderHeadlines(); ?>
 <?php if ($faqs): ?>
 <section class="vz-section faq">
   <div class="section-heading"><span><?=Security::e($copy['faq_label'])?></span><h2><?=Security::e($copy['faq_title'])?></h2></div>

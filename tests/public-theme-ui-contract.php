@@ -81,6 +81,33 @@ foreach (['fa', 'en', 'ar', 'ru'] as $locale) {
     $emptyShop = $render('shop', $locale, [], ['products'=>[]]);
     $check(str_contains($emptyShop, \VazinCMS\SiteLocale::catalogLabels($locale)['noProducts']), 'empty catalog');
 }
+$examples = [
+    'editorialHome' => true,
+    'latestPosts' => [['slug' => 'river', 'title' => 'Town & river']],
+];
+$market = ['shopPreview' => [[
+    'slug' => 'print', 'title' => 'Ink & paper', 'image_url' => '/uploads/'.str_repeat('c',32).'.webp',
+    'price' => '7.50', 'currency' => 'USD', 'is_digital' => false, 'stock' => 3,
+]]];
+$coverPage = ['title' => 'Cover', 'body' => '', 'featured_image' => '/uploads/'.str_repeat('d',32).'.webp'];
+foreach (['fa', 'en', 'ar', 'ru'] as $locale) {
+    $editorial = $render('site-home', $locale, [], $examples);
+    $check(!str_contains($editorial, 'class="vz-art"')
+        && substr_count($editorial, 'Town &amp; river') === 1
+        && str_contains($editorial, 'href="/'.$locale.'/page/river"'), 'live headlines');
+    $shop = $render('site-home', $locale, [], $market);
+    $check(!str_contains($shop, 'class="vz-art"') && str_contains($shop, 'loading="eager"')
+        && substr_count($shop, 'Ink &amp; paper') === 1 && str_contains($shop, '7.50 USD')
+        && str_contains($shop, 'href="/shop/print?ui_lang='.$locale.'"'), 'live storefront');
+    foreach ([[$examples, 'Town &amp; river'], [$market, 'Ink &amp; paper']] as [$fixture, $linkText]) {
+        $covered = $render('site-home', $locale, [], $fixture + ['page' => $coverPage]);
+        $check(str_contains($covered, 'class="vz-cover"') && substr_count($covered, $linkText) === 1
+            && strpos($covered, $linkText) > strpos($covered, 'class="vz-cover"'), 'owner cover before links');
+    }
+    $empty = $render('site-home', $locale, [], ['editorialHome' => true, 'shopPreview' => []]);
+    $check(str_contains($empty, 'class="vz-art"') && !str_contains($empty, 'vz-headlines')
+        && !str_contains($empty, 'vz-shop-preview'), 'no empty panels');
+}
 $paragraph = \VazinCMS\BlockEditor::encode(['schema'=>1,'blocks'=>[
     ['type'=>'paragraph','data'=>['text'=>'Only in blocks']],
 ]]);

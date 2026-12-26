@@ -431,6 +431,103 @@ footer.vz-tag-cloud, .vz-discussion { margin: var(--v-ui-space-8) 0 0; border-to
   .vz-shop .vz-split .public-card { padding: var(--v-ui-space-4) }
 }
 
+/* Compact, content-first panels are only used when the owner has no cover. */
+.vz-hero > .vz-section {
+  text-align: start;
+  padding-block: 0;
+  container-type: inline-size;
+}
+.vz-hero .section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--v-ui-space-2);
+  margin-block-end: var(--v-ui-space-4);
+}
+.vz-hero .section-heading h2 { font-size: clamp(1.35rem,2vw,1.75rem); margin: 0 }
+.vz-hero .vz-detail { display: inline-flex; min-height: 44px; align-items: center; gap: .6em; font-weight: 750 }
+.vz-hero .vz-detail::after, .vz-headlines .vz-number + h3 a::after {
+  content: "";
+  width: .48em;
+  height: .48em;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+[dir=rtl] .vz-hero .vz-detail::after, [dir=rtl] .vz-headlines .vz-number + h3 a::after { transform: rotate(-45deg) }
+.vz-hero > .vz-headlines {
+  border-block: 3px solid var(--vz-accent);
+  padding-block: var(--v-ui-space-3);
+}
+.vz-hero .vz-headlines .section-heading {
+  margin-bottom: 0;
+  padding-bottom: var(--v-ui-space-3);
+  border-bottom: 1px solid var(--vz-border);
+}
+.travel-site.vz-editorial-theme .vz-hero .vz-posts article {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: clamp(16px,2.4vw,36px);
+  padding-block: var(--v-ui-space-3);
+}
+.travel-site .vz-hero .vz-posts article:last-child { border-bottom: none }
+.vz-hero .vz-posts .vz-number { margin: 0; font-size: clamp(1.3rem,2vw,1.7rem); font-variant-numeric: tabular-nums }
+.travel-site.vz-editorial-theme .vz-hero .vz-posts article h3 { font-size: clamp(1.15rem,1.7vw,1.5rem); line-height: 1.65 }
+.vz-headlines .vz-number + h3 a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  gap: var(--v-ui-space-4);
+  padding-inline-end: var(--v-ui-space-1);
+}
+.vz-headlines .vz-number + h3 a::after { flex: none; font-size: 1rem; color: var(--vz-accent) }
+.travel-site .vz-hero .vz-shop .vz-catalog { grid-template-columns: minmax(0,1fr); gap: var(--v-ui-space-3) }
+.travel-site .vz-hero .vz-shop .vz-product-card {
+  display: grid;
+  grid-template-columns: clamp(60px,6vw,80px) minmax(0,1fr) minmax(0,auto);
+  align-items: center;
+  gap: var(--v-ui-space-4);
+  padding: var(--v-ui-space-4);
+  text-align: start;
+}
+.vz-hero .vz-shop .vz-product-image, .vz-item-mark {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  place-items: center;
+  margin: 0;
+  border-radius: var(--v-ui-radius-md);
+}
+.vz-item-mark {
+  color: #042237;
+  background: linear-gradient(140deg,var(--art-bright),var(--art-blue));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4);
+}
+.vz-item-mark:has(+ .vz-item-copy .unavailable) { filter: grayscale(1) }
+.vz-item-mark svg { width: 58%; height: auto }
+.vz-hero .vz-item-copy .vz-badge { margin: 0; font-size: .88rem; gap: var(--v-ui-space-2) }
+.vz-hero .vz-item-copy .vz-badge::before { flex-basis: 7px; height: 7px; border-radius: 50% }
+.travel-site .vz-hero .vz-item-copy h3 { font-size: 1.15rem }
+.vz-hero .vz-shop .vz-price {
+  font-size: 1.1rem;
+  padding: 0;
+  justify-content: end;
+  font-variant-numeric: tabular-nums;
+}
+.vz-hero .vz-shop .vz-price bdi { min-width: 0 }
+@container (max-width: 440px) {
+  .travel-site .vz-hero .vz-shop .vz-product-card {
+    grid-template-columns: 58px minmax(0,1fr);
+    gap: 0 var(--v-ui-space-3);
+    padding: var(--v-ui-space-3);
+  }
+  .vz-hero .vz-shop .vz-product-card > :first-child { grid-row: span 2 }
+  .vz-hero .vz-shop .vz-price { grid-column: 2; justify-content: start; font-size: 1rem }
+}
+
 /* Theme accents must not override a saved design. */
 .travel-site.vz-editorial-theme:not([data-vz-design]) .vz-reader {
   padding: 0;
